@@ -5,7 +5,7 @@
     "azimuth_offset_degrees": 180.0,
     "azimuth_scaling": 1.0,
     "output_filename": "C:\\develop\\ImageSynth\\composition_idea\\arbor_fm_02n.wav",
-    "main_image": "C:\\develop\\ImageSynth\\test_images\\scores\\singlie_line_ca.png",
+    "main_image": "C:\\develop\\ImageSynth\\test_images\\scores\\singlie_line_c.png",
     "azimuth_image": "C:\\develop\\ImageSynth\\test_images\\gradients_fills\\vertical_03.png",
     "elevation_image": "C:\\develop\\ImageSynth\\test_images\\gradients_fills\\all_black.png",
     "oscwave_image": "C:\\develop\\ImageSynth\\test_images\\gradients_fills\\all_black.png",

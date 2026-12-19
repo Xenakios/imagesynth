@@ -511,10 +511,10 @@ struct ImageSynth
             volume_image = temp;
             num_active_oscillators = temp.height;
             volume_image.normalize();
-            float maxlev = volume_image.max_value();
+            // float maxlev = volume_image.max_value();
             // maxlev /= 65535;
             // maxlev = xenakios::decibelsToGain(maxlev);
-            std::cout << fmt::format("volume image maximum level {}\n", maxlev);
+            // std::cout << fmt::format("volume image maximum level {}\n", maxlev);
             return;
         }
 
