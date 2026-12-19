@@ -40,7 +40,7 @@
       "type": "string",
       "minLength": 1
     },
-    "volume_image": {
+    "main_image": {
       "type": "string",
       "minLength": 1
     },
@@ -128,7 +128,7 @@
     "azimuth_offset_degrees",
     "output_filename",
     "output_spectrogram_filename",
-    "volume_image",
+    "main_image",
     "azimuth_image",
     "elevation_image",
     "oscwave_image",

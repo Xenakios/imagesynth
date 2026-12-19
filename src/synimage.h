@@ -34,9 +34,9 @@ struct Gray16Image
     {
         return pixel_safe_zero(x, y) / 65535.0f;
     }
-    void resize(uint32_t w, uint32_t h) 
-    { 
-        pixels.resize(w * h); 
+    void resize(uint32_t w, uint32_t h)
+    {
+        pixels.resize(w * h);
         width = w;
         height = h;
     }
@@ -158,7 +158,8 @@ inline void load_png(std::string filename, Gray16Image &result)
     // Open PNG and read its header.
     if (!png_image_begin_read_from_file(&image, filename.c_str()))
     {
-        throw std::runtime_error("PNG error: " + std::string(image.message));
+        throw std::runtime_error(
+            fmt::format("PNG error for file {} : {}", filename, image.message));
     }
     // std::cout << fmt::format("format before read {}\n", image.format);
     // Request 16-bit grayscale output.

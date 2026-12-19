@@ -487,6 +487,9 @@ struct ImageSynth
         catch (std::exception &ex)
         {
             std::cout << ex.what() << "\n";
+            if (whichtarget == IT_VOLUME)
+                throw std::runtime_error(
+                    fmt::format("main image {} could not be loaded", path));
         }
         if (!temp.is_valid())
         {
@@ -955,7 +958,7 @@ inline void render_image_synth(choc::value::ValueView state)
     int amborder = std::clamp(state["ambisonics_order"].getWithDefault(3), 1, 5);
     unsigned int numoutchans = ambisonicOrderNumChannels(amborder);
     std::string outfilename = state["output_filename"].getWithDefault("");
-    std::string vol_image = state["volume_image"].getWithDefault("");
+    std::string vol_image = state["main_image"].getWithDefault("");
     std::string azi_image = state["azimuth_image"].getWithDefault("");
     std::string elev_image = state["elevation_image"].getWithDefault("");
     std::string owave_image = state["oscwave_image"].getWithDefault("");
