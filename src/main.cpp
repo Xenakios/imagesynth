@@ -1,22 +1,22 @@
-#include <span>
-#include <execution>
-#include "fmt/format.h"
-#include <fstream>
+#include "Tunings.h"
 #include "audio/choc_AudioFileFormat_WAV.h"
 #include "audio/choc_SampleBuffers.h"
-#include "text/choc_Files.h"
 #include "containers/choc_Value.h"
-#include "text/choc_JSON.h"
-#include <random>
-#include "sst/basic-blocks/dsp/FollowSlewAndSmooth.h"
-#include "sst/basic-blocks/dsp/FastMath.h"
+#include "fmt/format.h"
 #include "sst/basic-blocks/dsp/EllipticBlepOscillators.h"
-#include "Tunings.h"
-#include "xen_ambisonics.h"
-#include "xap_breakpoint_envelope.h"
-#include "vcv_wavetable/minblep.hpp"
-#include "vcv_wavetable/Wavetable.hpp"
+#include "sst/basic-blocks/dsp/FastMath.h"
+#include "sst/basic-blocks/dsp/FollowSlewAndSmooth.h"
 #include "synimage.h"
+#include "text/choc_Files.h"
+#include "text/choc_JSON.h"
+#include "vcv_wavetable/Wavetable.hpp"
+#include "vcv_wavetable/minblep.hpp"
+#include "xap_breakpoint_envelope.h"
+#include "xen_ambisonics.h"
+#include <execution>
+#include <fstream>
+#include <random>
+#include <span>
 
 static constexpr double default_middlec_hz = 261.6255653005986;
 
@@ -136,8 +136,8 @@ struct WaveTableOscillator
         // Interpolate octave
         // if (octaveF > 0.f && octave1 < wavetable.octaves) {
         // 	float out1 = crossfade(wavetable.interpolatedAt(octave1, pos0, index0),
-        // wavetable.interpolatedAt(octave1, pos0, index1), indexF); 	out = crossfade(out, out1,
-        // octaveF);
+        // wavetable.interpolatedAt(octave1, pos0, index1), indexF); 	out =
+        // crossfade(out, out1, octaveF);
         // }
         // Linearly interpolate position if needed
         if (posF > 0.f)
@@ -147,9 +147,9 @@ struct WaveTableOscillator
                                       wavetable->interpolatedAt(octave0, pos1, index1), indexF);
             // Interpolate octave
             // if (octaveF > 0.f && octave1 < wavetable.octaves) {
-            // 	float out2 = crossfade(wavetable.interpolatedAt(octave1, pos1, index0),
-            // wavetable.interpolatedAt(octave1, pos1, index1), indexF); 	out1 =
-            // crossfade(out1, out2, octaveF);
+            // 	float out2 = crossfade(wavetable.interpolatedAt(octave1, pos1,
+            // index0), wavetable.interpolatedAt(octave1, pos1, index1), indexF);
+            // out1 = crossfade(out1, out2, octaveF);
             // }
             out = rack::math::crossfade(out, out1, posF);
         }
@@ -477,8 +477,8 @@ struct ImageSynth
     void load_image_from_file(std::string path, int whichtarget)
     {
         if (!volume_image.is_valid() && whichtarget != IT_VOLUME)
-            throw std::runtime_error(
-                "volume image must be set first to determine the number of oscillators needed");
+            throw std::runtime_error("volume image must be set first to determine "
+                                     "the number of oscillators needed");
         Gray16Image temp;
         try
         {
@@ -543,17 +543,16 @@ struct ImageSynth
     // create an image that approximately shows how the tuning and
     // other transformations affect the original image
     // it obviously isn't an actual audio spectrogram because this doesn't
-    // take into account the oscillator waveform, amplitude modulation sidebands etc
+    // take into account the oscillator waveform, amplitude modulation sidebands
+    // etc
     /*
-    juce::Image generate_quasi_spectrogram(Tunings::Tuning &tuning, double tuning_amount)
+    juce::Image generate_quasi_spectrogram(Tunings::Tuning &tuning, double
+    tuning_amount)
     {
-        juce::Image result{juce::Image::ARGB, volume_image.getWidth(), volume_image.getHeight(),
-                           true};
-        int sh = volume_image.getHeight();
-        int nonblackcount = 0;
-        juce::ColourGradient grad;
-        grad.addColour(0.0, juce::Colours::red);
-        grad.addColour(0.5, juce::Colours::yellow);
+        juce::Image result{juce::Image::ARGB, volume_image.getWidth(),
+    volume_image.getHeight(), true}; int sh = volume_image.getHeight(); int
+    nonblackcount = 0; juce::ColourGradient grad; grad.addColour(0.0,
+    juce::Colours::red); grad.addColour(0.5, juce::Colours::yellow);
         grad.addColour(1.0, juce::Colours::green);
         for (int x = 0; x < volume_image.getWidth(); ++x)
         {
@@ -564,18 +563,18 @@ struct ImageSynth
                 if (bri > 0.0f)
                 {
                     auto azipix = azimuth_image.getPixelAt(x, y);
-                    auto azicolor = grad.getColourAtPosition(azipix.getBrightness());
-                    azicolor = azicolor.withBrightness(bri);
+                    auto azicolor =
+    grad.getColourAtPosition(azipix.getBrightness()); azicolor =
+    azicolor.withBrightness(bri);
                     ++nonblackcount;
-                    double oscnorm = juce::jmap<double>(y, 0, num_active_oscillators - 1, 1.0, 0.0);
-                    oscnorm = y_to_pitch_map.getValueAtPosition(oscnorm);
-                    oscnorm = std::clamp(oscnorm, 0.0, 1.0);
-                    double pitch = juce::jmap<double>(oscnorm, 0.0, 1.0, min_pitch_semitones,
-                                                      max_pitch_semitones);
-                    double qpitch = quantize_pitch_binary(tuning, pitch + 60.0, 1.0, 0) - 60.0;
-                    pitch = (1.0 - tuning_amount) * pitch + tuning_amount * qpitch;
-                    pitch = juce::jmap<float>(pitch, min_pitch_semitones, max_pitch_semitones,
-                                              sh - 1, 0);
+                    double oscnorm = juce::jmap<double>(y, 0,
+    num_active_oscillators - 1, 1.0, 0.0); oscnorm =
+    y_to_pitch_map.getValueAtPosition(oscnorm); oscnorm = std::clamp(oscnorm,
+    0.0, 1.0); double pitch = juce::jmap<double>(oscnorm, 0.0, 1.0,
+    min_pitch_semitones, max_pitch_semitones); double qpitch =
+    quantize_pitch_binary(tuning, pitch + 60.0, 1.0, 0) - 60.0; pitch = (1.0 -
+    tuning_amount) * pitch + tuning_amount * qpitch; pitch =
+    juce::jmap<float>(pitch, min_pitch_semitones, max_pitch_semitones, sh - 1, 0);
                     int yb = std::round(pitch);
                     result.setPixelAt(x, yb, azicolor);
                 }
@@ -623,7 +622,8 @@ struct ImageSynth
             }
         }
         else
-            std::cout << "no wavetable path given, using default wavetable with basic waveforms\n";
+            std::cout << "no wavetable path given, using default wavetable with "
+                         "basic waveforms\n";
     }
     void prepare(double sample_rate, int a_ambisonics_order, double outduration,
                  Tunings::Tuning &tuning, double tuning_amount, double risetime, double falltime)
@@ -886,11 +886,12 @@ inline std::string to_string(const RenderStatistics &s)
                        s.minblocktime, s.maxblocktime);
 }
 
-inline RenderStatistics calculate_render_statistics(const std::vector<long long> rendertimes)
+inline RenderStatistics calculate_render_statistics(std::vector<long long> rendertimes)
 {
     RenderStatistics result;
     if (rendertimes.size() < 1)
         throw std::runtime_error("render times vector empty");
+    std::sort(rendertimes.begin(), rendertimes.end());
     double sum = 0.0;
     double mint = rendertimes[0];
     double maxt = rendertimes[0];
@@ -903,6 +904,8 @@ inline RenderStatistics calculate_render_statistics(const std::vector<long long>
     }
     result.totaltime = sum / 1000000.0;
     result.blocktimeavg = sum / 1000000.0 / rendertimes.size();
+    // not completely proper median yet
+    result.blocktimemedian = rendertimes[rendertimes.size() / 2];
     result.minblocktime = mint / 1000000.0;
     result.maxblocktime = maxt / 1000000.0;
     return result;
@@ -1004,9 +1007,8 @@ inline void render_image_synth(choc::value::ValueView state)
         if (fn.empty())
             return;
         std::cout << "generating preview image " << fn << "\n";
-        auto img = juce::Image(); // syn->generate_quasi_spectrogram(tuning, tuning_amount);
-        juce::PNGImageFormat format;
-        juce::File outfile(fn);
+        auto img = juce::Image(); // syn->generate_quasi_spectrogram(tuning,
+        tuning_amount); juce::PNGImageFormat format; juce::File outfile(fn);
         outfile.deleteFile();
         auto ostream = outfile.createOutputStream();
         format.writeImageToStream(img, *ostream);
@@ -1063,9 +1065,9 @@ inline void render_image_synth(choc::value::ValueView state)
                              rtratio);
     std::cout << fmt::format("minimum {:.4f} secs, maximum {:.4f} secs\n", stats.minblocktime,
                              stats.maxblocktime);
-    std::cout << fmt::format(
-        "{} non-silent voice blocks processed, changed ambisonics coordinates {} times\n",
-        syn->nonsilentvoiceblocks, syn->changedspatialcoordinates);
+    std::cout << fmt::format("{} non-silent voice blocks processed, changed "
+                             "ambisonics coordinates {} times\n",
+                             syn->nonsilentvoiceblocks, syn->changedspatialcoordinates);
     std::cout << fmt::format("maximum active oscillator count {}\n", syn->maxoscillators_used);
 }
 
@@ -1273,7 +1275,8 @@ inline void scan_wt_files()
             }
         }
     }
-    // std::cout << totalcount << " .wt files total, " << invalidcount << " incompatible ones\n";
+    // std::cout << totalcount << " .wt files total, " << invalidcount << "
+    // incompatible ones\n";
 }
 
 int main(int argc, char **argv)
