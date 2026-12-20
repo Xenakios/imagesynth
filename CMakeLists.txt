@@ -55,13 +55,14 @@ add_library(pnglib
     libs/libpng/pngrutil.c
     libs/libpng/pngset.c
     libs/libpng/pngsimd.c
-    libs/libpng/pngtest.c
     libs/libpng/pngtrans.c
     libs/libpng/pngwio.c
     libs/libpng/pngwrite.c
     libs/libpng/pngwtran.c
     libs/libpng/pngwutil.c
 )
+
+target_compile_definitions(pnglib PRIVATE PNG_INTEL_SSE_OPT=1)
 
 add_executable(ImageSynth)
 

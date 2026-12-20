@@ -488,8 +488,7 @@ struct ImageSynth
         {
             std::cout << ex.what() << "\n";
             if (whichtarget == IT_VOLUME)
-                throw std::runtime_error(
-                    fmt::format("main image {} could not be loaded", path));
+                throw std::runtime_error(fmt::format("main image {} could not be loaded", path));
         }
         if (!temp.is_valid())
         {
@@ -1103,8 +1102,10 @@ inline void render_image_synth(choc::value::ValueView state)
     double rtratio = outlenseconds / stats.totaltime; // (duration.count() / 1000000.0);
     std::cout << fmt::format("render took {:.2f} seconds, {:.2f}x realtime\n", stats.totaltime,
                              rtratio);
-    std::cout << fmt::format("minimum {:.4f} secs, maximum {:.4f} secs\n", stats.minblocktime,
-                             stats.maxblocktime);
+    std::cout << fmt::format(
+        "min {:.1f}ms, max {:.1f}ms, avg {:.1f}ms, median {:.1f}ms, sdev {:.1f}ms\n",
+        stats.minblocktime * 1000, stats.maxblocktime * 1000, stats.blocktimeavg * 1000,
+        stats.blocktimemedian * 1000, stats.blocktimedev * 1000);
     std::cout << fmt::format("{} non-silent voice blocks processed, changed "
                              "ambisonics coordinates {} times\n",
                              syn->nonsilentvoiceblocks, syn->changedspatialcoordinates);
