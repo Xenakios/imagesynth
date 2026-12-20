@@ -78,7 +78,7 @@ struct ImageSynth
         }
     };
     static constexpr size_t num_oscillators = 1024;
-    alignas(32) std::array<Voice, num_oscillators> oscillators;
+    alignas(32) std::array<Voice, num_oscillators> voices;
     Wavetable wt;
     Wavetable fm_wt;
     WaveTableOscillator fm_osc;
@@ -353,11 +353,11 @@ struct ImageSynth
                 gaindb = std::clamp(gaindb, -96.0, 0.0);
                 // std::cout << hz << " ";
             }
-            update_ambi_coeffs(a_ambisonics_order, 0.0f, 0.0f, oscillators[i].ambicoeffs);
+            update_ambi_coeffs(a_ambisonics_order, 0.0f, 0.0f, voices[i].ambicoeffs);
             double gain = xenakios::decibelsToGain(gaindb);
-            oscillators[i].wtosc.wavetable = &wt;
-            oscillators[i].exp_fm = exp_fm;
-            oscillators[i].reset(samplerate, gain, rng.nextFloat() * phase_randomization, risetime,
+            voices[i].wtosc.wavetable = &wt;
+            voices[i].exp_fm = exp_fm;
+            voices[i].reset(samplerate, gain, rng.nextFloat() * phase_randomization, risetime,
                                  falltime);
         }
         // std::cout << "\n";
@@ -368,7 +368,7 @@ struct ImageSynth
     int maxoscillators_used = 0;
     void process_block(float **__restrict buffer)
     {
-        for (auto &v : oscillators)
+        for (auto &v : voices)
         {
             v.ambicoeffchangecount = 0;
             v.nonsilentblocks = 0;
@@ -381,6 +381,10 @@ struct ImageSynth
         {
             ++changedtuningcnt;
             prior_tuning_amount = tunamt;
+            // we technically would not need to do the pitch quantization each time
+            // here at the moment, but we may want to implement a different
+            // scheme in the future where calculating and caching the quantized pitches
+            // at prepare() might not be sufficient...
             for (int i = 0; i < num_active_oscillators; ++i)
             {
                 double oscnorm =
@@ -393,7 +397,7 @@ struct ImageSynth
                 pitch = (1.0 - tunamt) * pitch + tunamt * qpitch;
 
                 float hz = center_frequency * std::pow(2.0, 1.0 / 12 * pitch);
-                oscillators[i].set_frequency(hz, (int)phase == 0);
+                voices[i].set_frequency(hz, (int)phase == 0);
             }
         }
         alignas(16) float fmbuf[blocksize];
@@ -415,17 +419,17 @@ struct ImageSynth
                 float gain = volume_image.normalized_safe_zero(imgcolumn, j);
                 gain = gain * gain;
                 float oscmorph = oscwave_image.normalized_safe_zero(imgcolumn, j);
-                oscillators[j].fm_input_buffer = fmbuf;
+                voices[j].fm_input_buffer = fmbuf;
                 float fmdep = fm_depth_image.normalized_safe_zero(imgcolumn, j);
                 if (fm_depth_scaling < 0.0f)
                     fmdep = 1.0f - fmdep;
                 // to be decided if we want the squaring here or not
                 // fmdep = fmdep * fmdep;
-                oscillators[j].wtosc.fm_amount = fmdep * std::abs(fm_depth_scaling);
-                oscillators[j].process_block_to_owned_buffer(gain, oscmorph);
-                if (!oscillators[j].rendered_silence)
+                voices[j].wtosc.fm_amount = fmdep * std::abs(fm_depth_scaling);
+                voices[j].process_block_to_owned_buffer(gain, oscmorph);
+                if (!voices[j].rendered_silence)
                 {
-                    ++oscillators[j].nonsilentblocks;
+                    ++voices[j].nonsilentblocks;
                     float azimuth = azimuth_image.normalized_safe_zero(imgcolumn, j) * azi_scaling;
                     azimuth = xenakios::mapvalue<float>(azimuth, 0.0f, 1.0f, -180.0f, 180.0f);
                     azimuth = wrap_value_no_loop(-180.0f, azimuth + azimuth_offset, 180.0f);
@@ -435,19 +439,19 @@ struct ImageSynth
                     elevation = wrap_value_no_loop(-180.0f, elevation + 180.0f, 180.0f);
                     elevation = degreesToRadians(elevation);
                     constexpr float coord_threshold = 2 * M_PI / 512.0;
-                    if (std::abs(oscillators[j].prior_azimuth_radians - azimuth) >=
+                    if (std::abs(voices[j].prior_azimuth_radians - azimuth) >=
                             coord_threshold ||
-                        std::abs(oscillators[j].prior_elevation_radians - elevation) >=
+                        std::abs(voices[j].prior_elevation_radians - elevation) >=
                             coord_threshold)
                     {
-                        ++oscillators[j].ambicoeffchangecount;
-                        oscillators[j].prior_azimuth_radians = azimuth;
-                        oscillators[j].prior_elevation_radians = elevation;
+                        ++voices[j].ambicoeffchangecount;
+                        voices[j].prior_azimuth_radians = azimuth;
+                        voices[j].prior_elevation_radians = elevation;
                         alignas(32) float updatedcoeffs[64];
                         update_ambi_coeffs(ambisonics_order, azimuth, elevation, updatedcoeffs);
-                        float *__restrict oldcoeffs = oscillators[j].ambicoeffs;
-                        float *__restrict vobuf = oscillators[j].output_buffer;
-                        float vgain = oscillators[j].outgain;
+                        float *__restrict oldcoeffs = voices[j].ambicoeffs;
+                        float *__restrict vobuf = voices[j].output_buffer;
+                        float vgain = voices[j].outgain;
                         for (int ch = 0; ch < num_out_chans; ++ch)
                         {
                             float step = (updatedcoeffs[ch] - oldcoeffs[ch]) / blocksize;
@@ -465,9 +469,9 @@ struct ImageSynth
                     }
                     else
                     {
-                        float vgain = oscillators[j].outgain;
-                        float *__restrict acoefs = oscillators[j].ambicoeffs;
-                        float *__restrict vobuf = oscillators[j].output_buffer;
+                        float vgain = voices[j].outgain;
+                        float *__restrict acoefs = voices[j].ambicoeffs;
+                        float *__restrict vobuf = voices[j].output_buffer;
                         for (int ch = 0; ch < num_out_chans; ++ch)
                         {
                             float a = acoefs[ch];
@@ -485,16 +489,16 @@ struct ImageSynth
         const float attengain = 1.0;
         for (int j = 0; j < num_active_oscillators; ++j)
         {
-            if (!oscillators[j].rendered_silence)
+            if (!voices[j].rendered_silence)
             {
                 ++oscsused;
-                changedspatialcoordinates += oscillators[j].ambicoeffchangecount;
-                nonsilentvoiceblocks += oscillators[j].nonsilentblocks;
+                changedspatialcoordinates += voices[j].ambicoeffchangecount;
+                nonsilentvoiceblocks += voices[j].nonsilentblocks;
                 for (int ch = 0; ch < num_out_chans; ++ch)
                     for (int i = 0; i < blocksize; ++i)
                     {
                         buffer[ch][i] +=
-                            attengain * oscillators[j].output_buffer[(ch + 1) * blocksize + i];
+                            attengain * voices[j].output_buffer[(ch + 1) * blocksize + i];
                     }
             }
         }
