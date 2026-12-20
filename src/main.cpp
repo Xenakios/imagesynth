@@ -762,8 +762,6 @@ inline void render_image_synth(choc::value::ValueView state)
             fmt::format("could not create wav writer for file : {}", outfilename));
         return;
     }
-    double benchmarkaccum = 0.0;
-    int benchcounter = 0;
     int outcounter = 0;
     std::vector<long long> rendertimes;
     rendertimes.reserve(outlensamples / ImageSynth::blocksize + 1);
@@ -772,7 +770,7 @@ inline void render_image_synth(choc::value::ValueView state)
 
     while (outcounter < outlensamples)
     {
-        if (outcounter / ImageSynth::blocksize % 256 == 0)
+        if (outcounter / ImageSynth::blocksize % 128 == 0)
         {
             constexpr int barWidth = 50;
             double frac = static_cast<double>(outcounter) / outlensamples;
@@ -812,20 +810,13 @@ inline void render_image_synth(choc::value::ValueView state)
 
 inline void render_image_synth_json_settings(std::string jsonpath)
 {
-    try
-    {
-        auto json = choc::file::loadFileAsString(jsonpath);
-        auto state = choc::json::parse(json);
-        render_image_synth(state);
-        std::string jsonfilebackup = state["output_filename"].getWithDefault("");
-        std::filesystem::path path(jsonfilebackup);
-        path = path.replace_extension(".json");
-        choc::file::replaceFileWithContent(path, json);
-    }
-    catch (std::exception &e)
-    {
-        std::cout << "error: " << e.what() << "\n";
-    }
+    auto json = choc::file::loadFileAsString(jsonpath);
+    auto state = choc::json::parse(json);
+    render_image_synth(state);
+    std::string jsonfilebackup = state["output_filename"].getWithDefault("");
+    std::filesystem::path path(jsonfilebackup);
+    path = path.replace_extension(".json");
+    choc::file::replaceFileWithContent(path, json);
 }
 
 inline void test_ASR_envelop()
@@ -1029,7 +1020,15 @@ int main(int argc, char **argv)
     // return 0;
     if (argc >= 2)
     {
-        render_image_synth_json_settings(argv[1]);
+        try
+        {
+            render_image_synth_json_settings(argv[1]);
+        }
+        catch (std::exception& ex)
+        {
+            std::cout << fmt::format("error : {}",ex.what());
+            return 1;
+        }
         // std::string foo;
         // std::cin >> foo;
         return 0;

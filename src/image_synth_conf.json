@@ -1,10 +1,10 @@
 {
-    "output_duration": 10.0,
+    "output_duration": 1.0,
     "samplerate": 44100,
     "ambisonics_order": 3,
     "azimuth_offset_degrees": 180.0,
     "azimuth_scaling": 1.0,
-    "output_filename": "C:\\develop\\ImageSynth\\composition_idea\\random_dots_02.wav",
+    "output_filename": "C:\\develop\\ImageSynth\\composition_idea\\random_dots_05d.wav",
     "main_image": "C:\\develop\\ImageSynth\\test_images\\scores\\pure_pixels_01.png",
     "azimuth_image": "C:\\develop\\ImageSynth\\test_images\\gradients_fills\\04.png",
     "elevation_image": "C:\\develop\\ImageSynth\\test_images\\gradients_fills\\all_black.png",
@@ -13,7 +13,7 @@
     "wavetable_file": "C:\\ProgramData\\Surge XT\\wavetables\\Generated\\Circlea.wt",
     "fm_wavetable_file": "",
     "fm_oscillator_morph": 0.0,
-    "exponential_fm": true,
+    "exponential_fm": false,
     "fm_pitch_envelope": [
         {
             "x": 0.0,
@@ -48,17 +48,17 @@
         }
     ],
     "envelope_attack": 0.01,
-    "envelope_release": 0.05,
+    "envelope_release": 0.025,
     "phase_randomization": 0.9,
     "output_spectrogram_filename": "C:\\develop\\nephos\\Assets\\imagesynth\\test_images\\koe.png",
     "y_to_pitch_mapping": [
         {
             "x": 0.0,
-            "y": 1.0
+            "y": 0.0
         },
         {
             "x": 1.0,
-            "y": 0.0
+            "y": 1.0
         }
     ],
     "y_to_volume_mapping": [
