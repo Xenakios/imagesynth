@@ -315,7 +315,10 @@ struct ImageSynth
         if (fm_pitch_envelope.getNumPoints() == 0)
         {
             fm_pitch_envelope.addPoint({0.0, 0.0});
-            fm_pitch_envelope.addPoint({1.0, 0.0});
+        }
+        if (tuning_amount_envelope.getNumPoints() == 0)
+        {
+            tuning_amount_envelope.addPoint({0.0, 0.0});
         }
         wt.setQuality(8);
         wt.reset();
@@ -358,7 +361,7 @@ struct ImageSynth
             voices[i].wtosc.wavetable = &wt;
             voices[i].exp_fm = exp_fm;
             voices[i].reset(samplerate, gain, rng.nextFloat() * phase_randomization, risetime,
-                                 falltime);
+                            falltime);
         }
         // std::cout << "\n";
     }
@@ -439,10 +442,8 @@ struct ImageSynth
                     elevation = wrap_value_no_loop(-180.0f, elevation + 180.0f, 180.0f);
                     elevation = degreesToRadians(elevation);
                     constexpr float coord_threshold = 2 * M_PI / 512.0;
-                    if (std::abs(voices[j].prior_azimuth_radians - azimuth) >=
-                            coord_threshold ||
-                        std::abs(voices[j].prior_elevation_radians - elevation) >=
-                            coord_threshold)
+                    if (std::abs(voices[j].prior_azimuth_radians - azimuth) >= coord_threshold ||
+                        std::abs(voices[j].prior_elevation_radians - elevation) >= coord_threshold)
                     {
                         ++voices[j].ambicoeffchangecount;
                         voices[j].prior_azimuth_radians = azimuth;
