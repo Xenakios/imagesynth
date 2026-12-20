@@ -297,7 +297,10 @@ struct ImageSynth
         fm_osc.wavetable = &fm_wt;
         fm_osc.setSampleRate(sample_rate);
 
-        maxoscillators_used = 0;
+        pstats.maxoscillators_used = 0;
+        pstats.changedspatialcoordinates = 0;
+        pstats.changedtuningcnt = 0;
+        pstats.nonsilentvoiceblocks = 0;
         // std::cout << risetime << " " << falltime << "\n";
         if (num_active_oscillators == 0)
             throw std::runtime_error("prepare called before source image set");
@@ -365,10 +368,14 @@ struct ImageSynth
         }
         // std::cout << "\n";
     }
-    int nonsilentvoiceblocks = 0;
-    int changedspatialcoordinates = 0;
-    int changedtuningcnt = 0;
-    int maxoscillators_used = 0;
+    struct ProcessingStatistics
+    {
+        int nonsilentvoiceblocks = 0;
+        int changedspatialcoordinates = 0;
+        int changedtuningcnt = 0;
+        int maxoscillators_used = 0;
+    };
+    ProcessingStatistics pstats;
     void process_block(float **__restrict buffer)
     {
         for (auto &v : voices)
@@ -382,7 +389,7 @@ struct ImageSynth
         const float tunamt_th = 1.0 / 256;
         if (std::abs(prior_tuning_amount - tunamt) >= tunamt_th)
         {
-            ++changedtuningcnt;
+            ++pstats.changedtuningcnt;
             prior_tuning_amount = tunamt;
             // we technically would not need to do the pitch quantization each time
             // here at the moment, but we may want to implement a different
@@ -493,8 +500,8 @@ struct ImageSynth
             if (!voices[j].rendered_silence)
             {
                 ++oscsused;
-                changedspatialcoordinates += voices[j].ambicoeffchangecount;
-                nonsilentvoiceblocks += voices[j].nonsilentblocks;
+                pstats.changedspatialcoordinates += voices[j].ambicoeffchangecount;
+                pstats.nonsilentvoiceblocks += voices[j].nonsilentblocks;
                 for (int ch = 0; ch < num_out_chans; ++ch)
                     for (int i = 0; i < blocksize; ++i)
                     {
@@ -503,7 +510,7 @@ struct ImageSynth
                     }
             }
         }
-        maxoscillators_used = std::max(maxoscillators_used, oscsused);
+        pstats.maxoscillators_used = std::max(pstats.maxoscillators_used, oscsused);
     }
     ImageSynth() {}
 };
@@ -797,9 +804,10 @@ inline void render_image_synth(choc::value::ValueView state)
         stats.blocktimemedian * 1000, stats.blocktimedev * 1000);
     std::cout << fmt::format("{} non-silent voice blocks processed, changed "
                              "ambisonics coordinates {} times, {} tuning changes\n",
-                             syn->nonsilentvoiceblocks, syn->changedspatialcoordinates,
-                             syn->changedtuningcnt);
-    std::cout << fmt::format("maximum active oscillator count {}\n", syn->maxoscillators_used);
+                             syn->pstats.nonsilentvoiceblocks,
+                             syn->pstats.changedspatialcoordinates, syn->pstats.changedtuningcnt);
+    std::cout << fmt::format("maximum active oscillator count {}\n",
+                             syn->pstats.maxoscillators_used);
 }
 
 inline void render_image_synth_json_settings(std::string jsonpath)
