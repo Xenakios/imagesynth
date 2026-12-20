@@ -1,5 +1,5 @@
 {
-    "output_duration": 20.0,
+    "output_duration": 10.0,
     "samplerate": 44100,
     "ambisonics_order": 3,
     "azimuth_offset_degrees": 180.0,
@@ -24,8 +24,21 @@
     "center_frequency": 261.6255653005986,
     "min_pitch_semitones": -36.0,
     "max_pitch_semitones": 60.0,
-    "scl_tuning": "C:\\Users\\teemu\\Documents\\nephos_data\\scala_scales\\Scales\\hexany17.scl",
-    "tuning_amount": 0.95,
+    "scl_tuning": "C:/Users/teemu/Documents/nephos_data/scala_scales/Simple/24over17.scl",
+    "tuning_amount_envelope": [
+        {
+            "x": 0.0,
+            "y": 1.0
+        },
+        {
+            "x": 0.5,
+            "y": 0.0
+        },
+        {
+            "x": 1.0,
+            "y": 1.0
+        }
+    ],
     "envelope_attack": 0.05,
     "envelope_release": 0.1,
     "phase_randomization": 0.9,

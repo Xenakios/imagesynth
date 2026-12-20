@@ -119,6 +119,9 @@
     },
     "y_to_volume_mapping": {
       "$ref": "#/$defs/mappingCurve"
+    },
+    "tuning_amount_envelope": {
+      "$ref": "#/$defs/mappingCurve"
     }
   },
   "required": [
@@ -135,7 +138,6 @@
     "center_frequency",
     "min_pitch_semitones",
     "max_pitch_semitones",
-    "tuning_amount",
     "envelope_attack",
     "envelope_release",
     "phase_randomization",

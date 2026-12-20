@@ -35,12 +35,12 @@ struct ImageSynth
         ASREnvelope<blocksize> asr_env;
         int nonsilentblocks = 0;
         int ambicoeffchangecount = 0;
-        void reset(double sr, double frequency_hz, double ogain, double initphase, double risetime,
-                   double falltime)
+        void set_frequency(float hz, bool immediately) { wtosc.setFrequency(hz, immediately); }
+        void reset(double sr, double ogain, double initphase, double risetime, double falltime)
         {
             samplerate = sr;
             wtosc.setSampleRate(samplerate);
-            wtosc.setFrequency(frequency_hz, true);
+
             wtosc.fm_amount = 0.0f;
 
             wtosc.phase_ = initphase;
@@ -253,6 +253,8 @@ struct ImageSynth
     double transformed_min_pitch = -36.0;
     double max_pitch_semitones = 60.0;
     double transformed_max_pitch = 60.0;
+    float prior_tuning_amount = -1.0f;
+    Tunings::Tuning tuning;
     double phase_randomization = 1.0;
     bool exp_fm = false;
     double fm_depth_scaling = 1.0;
@@ -265,6 +267,7 @@ struct ImageSynth
     xenakios::Envelope y_to_pitch_map;
     xenakios::Envelope y_to_volume_map;
     xenakios::Envelope fm_pitch_envelope;
+    xenakios::Envelope tuning_amount_envelope;
     std::string wavetablepath;
     std::string fmwavetablepath;
     void load_to_wavetable(Wavetable &target, std::string wtpath)
@@ -288,8 +291,9 @@ struct ImageSynth
                          "basic waveforms\n";
     }
     void prepare(double sample_rate, int a_ambisonics_order, double outduration,
-                 Tunings::Tuning &tuning, double tuning_amount, double risetime, double falltime)
+                 Tunings::Tuning &a_tuning, double risetime, double falltime)
     {
+        tuning = a_tuning;
         fm_osc.wavetable = &fm_wt;
         fm_osc.setSampleRate(sample_rate);
 
@@ -339,13 +343,6 @@ struct ImageSynth
                     xenakios::mapvalue<double>(i, 0, num_active_oscillators - 1, 1.0, 0.0);
                 oscnorm = y_to_pitch_map.getValueAtPosition(oscnorm);
                 oscnorm = std::clamp(oscnorm, 0.0, 1.0);
-                double pitch = xenakios::mapvalue<double>(oscnorm, 0.0, 1.0, min_pitch_semitones,
-                                                          max_pitch_semitones);
-                double qpitch = quantize_pitch_binary(tuning, pitch + 60.0, 1.0, 0) - 60.0;
-                pitch = (1.0 - tuning_amount) * pitch + tuning_amount * qpitch;
-                transformed_min_pitch = std::min(pitch, transformed_min_pitch);
-                transformed_max_pitch = std::max(pitch, transformed_max_pitch);
-                hz = center_frequency * std::pow(2.0, 1.0 / 12 * pitch);
                 gaindb = std::clamp(y_to_volume_map.getValueAtPosition(oscnorm), -96.0, 0.0);
             }
             else
@@ -360,8 +357,8 @@ struct ImageSynth
             double gain = xenakios::decibelsToGain(gaindb);
             oscillators[i].wtosc.wavetable = &wt;
             oscillators[i].exp_fm = exp_fm;
-            oscillators[i].reset(samplerate, hz, gain, rng.nextFloat() * phase_randomization,
-                                 risetime, falltime);
+            oscillators[i].reset(samplerate, gain, rng.nextFloat() * phase_randomization, risetime,
+                                 falltime);
         }
         // std::cout << "\n";
     }
@@ -375,10 +372,30 @@ struct ImageSynth
             v.ambicoeffchangecount = 0;
             v.nonsilentblocks = 0;
         }
+        double pos_seconds = phase / samplerate;
+        double envpos = 1.0 / out_dur * pos_seconds;
+        float tunamt = tuning_amount_envelope.getValueAtPosition(envpos);
+        if (prior_tuning_amount != tunamt)
+        {
+            prior_tuning_amount = tunamt;
+            for (int i = 0; i < num_active_oscillators; ++i)
+            {
+                double oscnorm =
+                    xenakios::mapvalue<double>(i, 0, num_active_oscillators - 1, 1.0, 0.0);
+                oscnorm = y_to_pitch_map.getValueAtPosition(oscnorm);
+                oscnorm = std::clamp(oscnorm, 0.0, 1.0);
+                double pitch = xenakios::mapvalue<double>(oscnorm, 0.0, 1.0, min_pitch_semitones,
+                                                          max_pitch_semitones);
+                double qpitch = quantize_pitch_binary(tuning, pitch + 60.0, 1.0, 0) - 60.0;
+                pitch = (1.0 - tunamt) * pitch + tunamt * qpitch;
+
+                float hz = center_frequency * std::pow(2.0, 1.0 / 12 * pitch);
+                oscillators[i].set_frequency(hz, (int)phase == 0);
+            }
+        }
         alignas(16) float fmbuf[blocksize];
         alignas(16) float dummybuf[blocksize] = {0.0f};
         fm_osc.waveposlag.setTarget(fm_osc_morph);
-        double pos_seconds = phase / samplerate;
         double fmpitch = fm_pitch_envelope.getValueAtPosition(1.0 / out_dur * pos_seconds);
         double fmhz = default_middlec_hz * std::pow(2.0, 1.0 / 12 * fmpitch);
         fm_osc.setFrequency(fmhz, false);
@@ -657,6 +674,10 @@ inline void render_image_synth(choc::value::ValueView state)
     {
         syn->fm_pitch_envelope = envelope_from_value(state["fm_pitch_envelope"]);
     }
+    if (state.hasObjectMember("tuning_amount_envelope"))
+    {
+        syn->tuning_amount_envelope = envelope_from_value(state["tuning_amount_envelope"]);
+    }
     tuning_amount = std::clamp(tuning_amount, 0.0, 1.0);
     double sr = std::clamp(samplerate, 22050.0, 96000.0);
     double outlenseconds = std::clamp(outdur, 1.0, 60.0);
@@ -688,7 +709,7 @@ inline void render_image_synth(choc::value::ValueView state)
     syn->load_image_from_file(elev_image, ImageSynth::IT_ELEVATION);
     syn->load_image_from_file(owave_image, ImageSynth::IT_OSCWAVE);
     syn->load_image_from_file(fm_depth_image, ImageSynth::IT_FM_DEPTH);
-    syn->prepare(sr, amborder, outlenseconds, tuning, tuning_amount, risetime, falltime);
+    syn->prepare(sr, amborder, outlenseconds, tuning, risetime, falltime);
     double centsperpixel =
         (syn->max_pitch_semitones - syn->min_pitch_semitones) / syn->volume_image.height * 100.0;
     float minhz = default_middlec_hz * std::pow(2.0, 1.0 / 12 * syn->transformed_min_pitch);
