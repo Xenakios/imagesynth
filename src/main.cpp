@@ -364,6 +364,7 @@ struct ImageSynth
     }
     int nonsilentvoiceblocks = 0;
     int changedspatialcoordinates = 0;
+    int changedtuningcnt = 0;
     int maxoscillators_used = 0;
     void process_block(float **__restrict buffer)
     {
@@ -378,6 +379,7 @@ struct ImageSynth
         const float tunamt_th = 1.0 / 256;
         if (std::abs(prior_tuning_amount - tunamt) >= tunamt_th)
         {
+            ++changedtuningcnt;
             prior_tuning_amount = tunamt;
             for (int i = 0; i < num_active_oscillators; ++i)
             {
@@ -789,8 +791,9 @@ inline void render_image_synth(choc::value::ValueView state)
         stats.minblocktime * 1000, stats.maxblocktime * 1000, stats.blocktimeavg * 1000,
         stats.blocktimemedian * 1000, stats.blocktimedev * 1000);
     std::cout << fmt::format("{} non-silent voice blocks processed, changed "
-                             "ambisonics coordinates {} times\n",
-                             syn->nonsilentvoiceblocks, syn->changedspatialcoordinates);
+                             "ambisonics coordinates {} times, {} tuning changes\n",
+                             syn->nonsilentvoiceblocks, syn->changedspatialcoordinates,
+                             syn->changedtuningcnt);
     std::cout << fmt::format("maximum active oscillator count {}\n", syn->maxoscillators_used);
 }
 
