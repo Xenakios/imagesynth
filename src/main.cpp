@@ -375,7 +375,8 @@ struct ImageSynth
         double pos_seconds = phase / samplerate;
         double envpos = 1.0 / out_dur * pos_seconds;
         float tunamt = tuning_amount_envelope.getValueAtPosition(envpos);
-        if (prior_tuning_amount != tunamt)
+        const float tunamt_th = 1.0 / 256;
+        if (std::abs(prior_tuning_amount - tunamt) >= tunamt_th)
         {
             prior_tuning_amount = tunamt;
             for (int i = 0; i < num_active_oscillators; ++i)
