@@ -1013,8 +1013,8 @@ inline void generate_wt_file(std::string outfilename, int wavecount, int wavelen
                              int numharmonics, float initial_level_db, float rwalkdev)
 {
     std::vector<float> morphtable;
-    morphtable.resize(numharmonics);
-    for (int i = 0; i < numharmonics; ++i)
+    morphtable.resize(wavelen);
+    for (int i = 0; i < wavelen; ++i)
     {
         morphtable[i] = initial_level_db;
     }
@@ -1026,7 +1026,7 @@ inline void generate_wt_file(std::string outfilename, int wavecount, int wavelen
     int startharmonic = startharm;
     for (int i = 0; i < wavecount; ++i)
     {
-        for (int j = 0; j < numharmonics; ++j)
+        for (int j = 0; j < wavelen; ++j)
         {
             float s = morphtable[j] + rng.nextHypCos(0.0, rwalkdev);
             s = std::clamp(s, -24.0f, 0.0f);
@@ -1035,7 +1035,7 @@ inline void generate_wt_file(std::string outfilename, int wavecount, int wavelen
         for (int j = 0; j < wavelen; ++j)
         {
             float s = 0.0f;
-            for (int k = startharmonic; k < numharmonics; ++k)
+            for (int k = startharmonic; k < startharmonic + numharmonics; ++k)
             {
                 float hz = 1.0 + k;
                 float x = std::sin(2 * M_PI / wavelen * j * hz);
