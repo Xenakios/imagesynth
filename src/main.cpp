@@ -1009,28 +1009,26 @@ inline void scan_wt_files()
     // incompatible ones\n";
 }
 
-inline void generate_wt_file()
+inline void generate_wt_file(std::string outfilename, int wavecount, int wavelen, int startharm,
+                             int numharmonics, float initial_level_db, float rwalkdev)
 {
-    int wavecount = 32;
-    const int wavelen = 2048;
-    const int numharmonics = 128;
     std::vector<float> morphtable;
     morphtable.resize(numharmonics);
     for (int i = 0; i < numharmonics; ++i)
     {
-        morphtable[i] = -12.0f;
+        morphtable[i] = initial_level_db;
     }
     xenakios::Xoroshiro128Plus rng;
 
     std::vector<float> outputvec;
     outputvec.resize(wavecount * wavelen);
     int sampleindex = 0;
-    int startharmonic = 2;
+    int startharmonic = startharm;
     for (int i = 0; i < wavecount; ++i)
     {
         for (int j = 0; j < numharmonics; ++j)
         {
-            float s = morphtable[j] + rng.nextHypCos(0.0, 2.5);
+            float s = morphtable[j] + rng.nextHypCos(0.0, rwalkdev);
             s = std::clamp(s, -24.0f, 0.0f);
             morphtable[j] = s;
         }
@@ -1061,9 +1059,7 @@ inline void generate_wt_file()
         }
     }
 
-    std::ofstream outstream(
-        R"(C:\ProgramData\Surge XT\wavetables_3rdparty\Xenakios\cpp_generated.wt)",
-        std::ios::binary);
+    std::ofstream outstream(outfilename, std::ios::binary);
     outstream << "vawt";
     uint32_t templen = wavelen;
     outstream.write((char *)&templen, sizeof(templen));
@@ -1079,7 +1075,28 @@ inline void generate_wt_file()
 
 int main(int argc, char **argv)
 {
-    generate_wt_file();
+    if (argc >= 2)
+    {
+        try
+        {
+            if (std::string(argv[1]) == "genwt")
+            {
+                std::string outfilename = argv[2];
+                int wavecount = std::stoi(argv[3]);
+                int wavelen = std::stoi(argv[4]);
+                int startharmonic = std::stoi(argv[5]);
+                int numharms = std::stoi(argv[6]);
+                float rwalkdev = std::stof(argv[7]);
+                generate_wt_file(outfilename, wavecount, wavelen, startharmonic, numharms, -12.0f,
+                                 rwalkdev);
+            }
+        }
+        catch (std::exception &ex)
+        {
+            std::cout << ex.what() << "\n";
+        }
+    }
+
     return 0;
     // scan_wt_files();
     // test_read_wt();
