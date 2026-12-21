@@ -1009,8 +1009,78 @@ inline void scan_wt_files()
     // incompatible ones\n";
 }
 
+inline void generate_wt_file()
+{
+    int wavecount = 32;
+    const int wavelen = 2048;
+    const int numharmonics = 128;
+    std::vector<float> morphtable;
+    morphtable.resize(numharmonics);
+    for (int i = 0; i < numharmonics; ++i)
+    {
+        morphtable[i] = -12.0f;
+    }
+    xenakios::Xoroshiro128Plus rng;
+
+    std::vector<float> outputvec;
+    outputvec.resize(wavecount * wavelen);
+    int sampleindex = 0;
+    int startharmonic = 2;
+    for (int i = 0; i < wavecount; ++i)
+    {
+        for (int j = 0; j < numharmonics; ++j)
+        {
+            float s = morphtable[j] + rng.nextHypCos(0.0, 2.5);
+            s = std::clamp(s, -24.0f, 0.0f);
+            morphtable[j] = s;
+        }
+        for (int j = 0; j < wavelen; ++j)
+        {
+            float s = 0.0f;
+            for (int k = startharmonic; k < numharmonics; ++k)
+            {
+                float hz = 1.0 + k;
+                float x = std::sin(2 * M_PI / wavelen * j * hz);
+                x *= xenakios::decibelsToGain(morphtable[k]);
+                s += x;
+            }
+            outputvec[sampleindex] = std::clamp(s, -1.0f, 1.0f);
+            ++sampleindex;
+        }
+    }
+    float maxv = 0.0f;
+    for (auto &e : outputvec)
+    {
+        maxv = std::max(maxv, std::abs(e));
+    }
+    if (maxv > 0)
+    {
+        for (auto &e : outputvec)
+        {
+            // e *= 1.0 / maxv;
+        }
+    }
+
+    std::ofstream outstream(
+        R"(C:\ProgramData\Surge XT\wavetables_3rdparty\Xenakios\cpp_generated.wt)",
+        std::ios::binary);
+    outstream << "vawt";
+    uint32_t templen = wavelen;
+    outstream.write((char *)&templen, sizeof(templen));
+    uint16_t tempcount = wavecount;
+    outstream.write((char *)&tempcount, sizeof(tempcount));
+    tempcount = 0;
+    outstream.write((char *)&tempcount, sizeof(tempcount));
+    for (int i = 0; i < wavecount * wavelen; ++i)
+    {
+        outstream.write((char *)&outputvec[i], sizeof(float));
+    }
+}
+
 int main(int argc, char **argv)
 {
+    generate_wt_file();
+    return 0;
     // scan_wt_files();
     // test_read_wt();
     // return 0;
@@ -1024,9 +1094,9 @@ int main(int argc, char **argv)
         {
             render_image_synth_json_settings(argv[1]);
         }
-        catch (std::exception& ex)
+        catch (std::exception &ex)
         {
-            std::cout << fmt::format("error : {}",ex.what());
+            std::cout << fmt::format("error : {}", ex.what());
             return 1;
         }
         // std::string foo;
