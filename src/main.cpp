@@ -337,8 +337,8 @@ struct ImageSynth
         std::iota(oscillator_indices.begin(), oscillator_indices.end(), 0);
         out_dur = outduration;
         samplerate = sample_rate;
-        transformed_min_pitch = std::numeric_limits<double>::max();
-        transformed_max_pitch = std::numeric_limits<double>::min();
+        // transformed_min_pitch = std::numeric_limits<double>::max();
+        // transformed_max_pitch = std::numeric_limits<double>::min();
         for (int i = 0; i < num_active_oscillators; ++i)
         {
             double hz = 440.0;
@@ -1082,6 +1082,7 @@ int main(int argc, char **argv)
             if (std::string(argv[1]) == "genwt")
             {
                 std::string outfilename = argv[2];
+                std::cout << fmt::format("generating {}\n", outfilename);
                 int wavecount = std::stoi(argv[3]);
                 int wavelen = std::stoi(argv[4]);
                 int startharmonic = std::stoi(argv[5]);
@@ -1089,15 +1090,16 @@ int main(int argc, char **argv)
                 float rwalkdev = std::stof(argv[7]);
                 generate_wt_file(outfilename, wavecount, wavelen, startharmonic, numharms, -12.0f,
                                  rwalkdev);
+                return 0;
             }
         }
         catch (std::exception &ex)
         {
             std::cout << ex.what() << "\n";
+            return 1;
         }
     }
 
-    return 0;
     // scan_wt_files();
     // test_read_wt();
     // return 0;
