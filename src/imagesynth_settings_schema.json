@@ -154,6 +154,12 @@
         },
         "y": {
           "type": "number"
+        },
+        "s": {
+          "type": "integer"
+        },
+        "p0": {
+          "type": "number"
         }
       },
       "required": [

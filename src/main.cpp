@@ -522,7 +522,9 @@ inline xenakios::Envelope envelope_from_value(choc::value::ValueView state)
     {
         double x = state[i]["x"].getWithDefault(0.0);
         double y = state[i]["y"].getWithDefault(0.0);
-        xenakios::EnvelopePoint pt{x, y};
+        int s = state[i]["s"].getWithDefault(0);
+        double p0 = state[i]["p0"].getWithDefault(0.0);
+        xenakios::EnvelopePoint pt{x, y, s, p0};
         result.addPoint(pt);
     }
     return result;
