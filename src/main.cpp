@@ -1,7 +1,4 @@
 #include "Tunings.h"
-#include "audio/choc_AudioFileFormat_WAV.h"
-#include "audio/choc_SampleBuffers.h"
-#include "containers/choc_Value.h"
 #include "fmt/format.h"
 #include "sst/basic-blocks/dsp/EllipticBlepOscillators.h"
 #include "sst/basic-blocks/dsp/FastMath.h"
@@ -15,6 +12,9 @@
 #include <random>
 #include <span>
 #include "imsyndsp.h"
+#include "audio/choc_AudioFileFormat_WAV.h"
+#include "audio/choc_SampleBuffers.h"
+#include "containers/choc_Value.h"
 
 struct ImageSynth
 {
@@ -264,10 +264,14 @@ struct ImageSynth
     int num_out_chans = 0;
     float azimuth_offset = 0.0;
     float azi_scaling = 1.0f;
-    xenakios::Envelope y_to_pitch_map;
-    xenakios::Envelope y_to_volume_map;
-    xenakios::Envelope fm_pitch_envelope;
-    xenakios::Envelope tuning_amount_envelope;
+    struct Envelopes
+    {
+        xenakios::Envelope y_to_pitch_map;
+        xenakios::Envelope y_to_volume_map;
+        xenakios::Envelope fm_pitch_envelope;
+        xenakios::Envelope tuning_amount_envelope;
+    };
+    Envelopes envelopes;
     std::string wavetablepath;
     std::string fmwavetablepath;
     void load_to_wavetable(Wavetable &target, std::string wtpath)
@@ -304,24 +308,22 @@ struct ImageSynth
         // std::cout << risetime << " " << falltime << "\n";
         if (num_active_oscillators == 0)
             throw std::runtime_error("prepare called before source image set");
-        if (y_to_pitch_map.getNumPoints() == 0)
+        if (envelopes.y_to_pitch_map.getNumPoints() == 0)
         {
-            y_to_pitch_map.addPoint({0.0, 0.0});
-            y_to_pitch_map.addPoint({1.0, 1.0});
+            envelopes.y_to_pitch_map.addPoint({0.0, 0.0});
+            envelopes.y_to_pitch_map.addPoint({1.0, 1.0});
         }
-        if (y_to_volume_map.getNumPoints() == 0)
+        if (envelopes.y_to_volume_map.getNumPoints() == 0)
         {
-            std::cout << "filled default y to volume map\n";
-            y_to_volume_map.addPoint({0.0, 0.0});
-            y_to_volume_map.addPoint({1.0, 0.0});
+            envelopes.y_to_volume_map.addPoint({0.0, 0.0});
         }
-        if (fm_pitch_envelope.getNumPoints() == 0)
+        if (envelopes.fm_pitch_envelope.getNumPoints() == 0)
         {
-            fm_pitch_envelope.addPoint({0.0, 0.0});
+            envelopes.fm_pitch_envelope.addPoint({0.0, 0.0});
         }
-        if (tuning_amount_envelope.getNumPoints() == 0)
+        if (envelopes.tuning_amount_envelope.getNumPoints() == 0)
         {
-            tuning_amount_envelope.addPoint({0.0, 0.0});
+            envelopes.tuning_amount_envelope.addPoint({0.0, 0.0});
         }
         wt.setQuality(8);
         wt.reset();
@@ -347,9 +349,9 @@ struct ImageSynth
             {
                 double oscnorm =
                     xenakios::mapvalue<double>(i, 0, num_active_oscillators - 1, 1.0, 0.0);
-                oscnorm = y_to_pitch_map.getValueAtPosition(oscnorm);
+                oscnorm = envelopes.y_to_pitch_map.getValueAtPosition(oscnorm);
                 oscnorm = std::clamp(oscnorm, 0.0, 1.0);
-                gaindb = std::clamp(y_to_volume_map.getValueAtPosition(oscnorm), -96.0, 0.0);
+                gaindb = std::clamp(envelopes.y_to_volume_map.getValueAtPosition(oscnorm), -96.0, 0.0);
             }
             else
             {
@@ -385,7 +387,7 @@ struct ImageSynth
         }
         double pos_seconds = phase / samplerate;
         double envpos = 1.0 / out_dur * pos_seconds;
-        float tunamt = tuning_amount_envelope.getValueAtPosition(envpos);
+        float tunamt = envelopes.tuning_amount_envelope.getValueAtPosition(envpos);
         const float tunamt_th = 1.0 / 256;
         if (std::abs(prior_tuning_amount - tunamt) >= tunamt_th)
         {
@@ -399,7 +401,7 @@ struct ImageSynth
             {
                 double oscnorm =
                     xenakios::mapvalue<double>(i, 0, num_active_oscillators - 1, 1.0, 0.0);
-                oscnorm = y_to_pitch_map.getValueAtPosition(oscnorm);
+                oscnorm = envelopes.y_to_pitch_map.getValueAtPosition(oscnorm);
                 oscnorm = std::clamp(oscnorm, 0.0, 1.0);
                 double pitch = xenakios::mapvalue<double>(oscnorm, 0.0, 1.0, min_pitch_semitones,
                                                           max_pitch_semitones);
@@ -413,7 +415,7 @@ struct ImageSynth
         alignas(16) float fmbuf[blocksize];
         alignas(16) float dummybuf[blocksize] = {0.0f};
         fm_osc.waveposlag.setTarget(fm_osc_morph);
-        double fmpitch = fm_pitch_envelope.getValueAtPosition(1.0 / out_dur * pos_seconds);
+        double fmpitch = envelopes.fm_pitch_envelope.getValueAtPosition(1.0 / out_dur * pos_seconds);
         double fmhz = default_middlec_hz * std::pow(2.0, 1.0 / 12 * fmpitch);
         fm_osc.setFrequency(fmhz, false);
         fm_osc.process_block<blocksize>(fmbuf, dummybuf, dummybuf);
@@ -525,8 +527,7 @@ inline xenakios::Envelope envelope_from_value(choc::value::ValueView state)
         int s = state[i]["s"].getWithDefault(0);
         double p0 = state[i]["p0"].getWithDefault(0.0);
         p0 = std::clamp(p0, -1.0, 1.0);
-        xenakios::EnvelopePoint pt{x, y, s, p0};
-        result.addPoint(pt);
+        result.addPoint({x, y, s, p0});
     }
     return result;
 }
@@ -660,7 +661,6 @@ inline void render_image_synth(choc::value::ValueView state)
     std::string wtpath = state["wavetable_file"].getWithDefault("");
     double risetime = std::clamp(state["envelope_attack"].getWithDefault(0.01), 0.001, 1.0);
     double falltime = std::clamp(state["envelope_release"].getWithDefault(0.01), 0.001, 1.0);
-    double tuning_amount = std::clamp(state["tuning_amount"].getWithDefault(0.00), 0.0, 1.0);
 
     double azi_offset = state["azimuth_offset_degrees"].getWithDefault(0.0);
 
@@ -681,22 +681,22 @@ inline void render_image_synth(choc::value::ValueView state)
     if (state.hasObjectMember("y_to_pitch_mapping"))
     {
         auto ytopitchmap = state["y_to_pitch_mapping"];
-        syn->y_to_pitch_map = envelope_from_value(ytopitchmap);
+        syn->envelopes.y_to_pitch_map = envelope_from_value(ytopitchmap);
     }
     if (state.hasObjectMember("y_to_volume_mapping"))
     {
         auto ytovolhmap = state["y_to_volume_mapping"];
-        syn->y_to_volume_map = envelope_from_value(ytovolhmap);
+        syn->envelopes.y_to_volume_map = envelope_from_value(ytovolhmap);
     }
     if (state.hasObjectMember("fm_pitch_envelope"))
     {
-        syn->fm_pitch_envelope = envelope_from_value(state["fm_pitch_envelope"]);
+        syn->envelopes.fm_pitch_envelope = envelope_from_value(state["fm_pitch_envelope"]);
     }
     if (state.hasObjectMember("tuning_amount_envelope"))
     {
-        syn->tuning_amount_envelope = envelope_from_value(state["tuning_amount_envelope"]);
+        syn->envelopes.tuning_amount_envelope = envelope_from_value(state["tuning_amount_envelope"]);
     }
-    tuning_amount = std::clamp(tuning_amount, 0.0, 1.0);
+
     double sr = std::clamp(samplerate, 22050.0, 96000.0);
     double outlenseconds = std::clamp(outdur, 1.0, 60.0);
     risetime = std::clamp(risetime, 0.001, 1.0);
