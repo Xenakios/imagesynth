@@ -351,7 +351,8 @@ struct ImageSynth
                     xenakios::mapvalue<double>(i, 0, num_active_oscillators - 1, 1.0, 0.0);
                 oscnorm = envelopes.y_to_pitch_map.getValueAtPosition(oscnorm);
                 oscnorm = std::clamp(oscnorm, 0.0, 1.0);
-                gaindb = std::clamp(envelopes.y_to_volume_map.getValueAtPosition(oscnorm), -96.0, 0.0);
+                gaindb =
+                    std::clamp(envelopes.y_to_volume_map.getValueAtPosition(oscnorm), -96.0, 0.0);
             }
             else
             {
@@ -415,7 +416,8 @@ struct ImageSynth
         alignas(16) float fmbuf[blocksize];
         alignas(16) float dummybuf[blocksize] = {0.0f};
         fm_osc.waveposlag.setTarget(fm_osc_morph);
-        double fmpitch = envelopes.fm_pitch_envelope.getValueAtPosition(1.0 / out_dur * pos_seconds);
+        double fmpitch =
+            envelopes.fm_pitch_envelope.getValueAtPosition(1.0 / out_dur * pos_seconds);
         double fmhz = default_middlec_hz * std::pow(2.0, 1.0 / 12 * fmpitch);
         fm_osc.setFrequency(fmhz, false);
         fm_osc.process_block<blocksize>(fmbuf, dummybuf, dummybuf);
@@ -694,7 +696,8 @@ inline void render_image_synth(choc::value::ValueView state)
     }
     if (state.hasObjectMember("tuning_amount_envelope"))
     {
-        syn->envelopes.tuning_amount_envelope = envelope_from_value(state["tuning_amount_envelope"]);
+        syn->envelopes.tuning_amount_envelope =
+            envelope_from_value(state["tuning_amount_envelope"]);
     }
 
     double sr = std::clamp(samplerate, 22050.0, 96000.0);
@@ -770,7 +773,6 @@ inline void render_image_synth(choc::value::ValueView state)
     rendertimes.reserve(outlensamples / ImageSynth::blocksize + 1);
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
-
     while (outcounter < outlensamples)
     {
         if (outcounter / ImageSynth::blocksize % 128 == 0)
@@ -786,6 +788,7 @@ inline void render_image_synth(choc::value::ValueView state)
                       << "] " << static_cast<int>(frac * 100.0) << '%' << '\r' << std::flush;
         }
         auto start = std::chrono::high_resolution_clock::now();
+
         syn->process_block((float **)outbuffer.getView().data.channels);
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);

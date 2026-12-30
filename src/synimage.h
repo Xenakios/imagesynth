@@ -34,6 +34,11 @@ struct Gray16Image
     {
         return pixel_safe_zero(x, y) / 65535.0f;
     }
+    void set_pixel_safe(uint32_t x, uint32_t y, uint16_t pix)
+    {
+        if (x < width && y < height)
+            pixels[y * width + x] = pix;
+    }
     void resize(uint32_t w, uint32_t h)
     {
         pixels.resize(w * h);

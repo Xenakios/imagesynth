@@ -1,5 +1,5 @@
 {
-    "output_duration": 5.0,
+    "output_duration": 30.0,
     "samplerate": 44100,
     "ambisonics_order": 3,
     "azimuth_offset_degrees": 180.0,

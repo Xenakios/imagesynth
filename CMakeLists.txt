@@ -87,3 +87,14 @@ target_link_libraries(ImageSynth
     PUBLIC
         
 )    
+
+add_executable(MultiWaveTest)
+
+target_sources(MultiWaveTest
+    PRIVATE src/multiwave.cpp)
+    
+target_compile_definitions(MultiWaveTest PRIVATE _USE_MATH_DEFINES=1)    
+    
+target_compile_options(MultiWaveTest PRIVATE -mavx2 -mfma -Rpass=loop-vectorize -Rpass-missed=loop-vectorize)
+
+target_link_libraries(MultiWaveTest PRIVATE fmt ziblib pnglib)    
