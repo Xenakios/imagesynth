@@ -26,7 +26,7 @@ struct TripleOverView
     std::vector<Item> analysis_items;
     std::vector<float> history;
     int blocksize = 256;
-    int pos = 0;
+    float globalpeak = 0.0f;
     TripleOverView(int bsize, double samplerate) : filters{this, this, this}, blocksize(bsize)
     {
         dsamplerate_inv = 1.0 / samplerate;
@@ -55,6 +55,7 @@ struct TripleOverView
             float hipassed = filters[2].process_sample(history[i]);
             maxhigh = std::max(std::abs(hipassed), maxhigh);
         }
+        globalpeak = std::max(globalpeak, maxpeak);
         float sum = maxlow + maxmid + maxhigh;
         float scaler = sum > 0.0f ? 1.0f / sum : 0.0f;
         result.percentages[0] = scaler * maxlow;
@@ -68,6 +69,7 @@ struct TripleOverView
     }
     void reset()
     {
+        globalpeak = 0.0f;
         history.clear();
         analysis_items.clear();
         for (auto &f : filters)
@@ -100,11 +102,10 @@ struct TripleOverView
     }
 };
 
-inline void testmultiwave()
+inline void testmultiwave(std::string wavpath)
 {
-
     choc::audio::WAVAudioFileFormat<false> format;
-    auto reader = format.createReader(R"(E:\MusicAudio\sourcesamples\count.wav)");
+    auto reader = format.createReader(wavpath);
     if (!reader)
         throw std::runtime_error("could not open audio file");
     if (reader->getProperties().numChannels != 1)
@@ -115,6 +116,7 @@ inline void testmultiwave()
     reader->readFrames(0, buffer.getView());
     ov.push(buffer.getView());
     ov.finalize();
+    float gainscaler = ov.globalpeak > 0.0f ? 0.99 / ov.globalpeak : 1.0f;
     fmt::println("{} analysis items, {} samples in history", ov.analysis_items.size(),
                  ov.history.size());
     Gray16Image img;
@@ -130,7 +132,7 @@ inline void testmultiwave()
             s += ov.analysis_items[x].percentages[i];
             spans[i] = s;
         }
-        int sumlevel = peakh * ov.analysis_items[x].gain;
+        int sumlevel = peakh * ov.analysis_items[x].gain * gainscaler;
         int offy = peakh - sumlevel;
         for (int y = 0; y < sumlevel; ++y)
         {
@@ -147,8 +149,9 @@ inline void testmultiwave()
                     R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
 }
 
-int main()
+int main(int argc, char **argv)
 {
-    testmultiwave();
+    if (argc > 1)
+        testmultiwave(argv[1]);
     return 0;
 }
