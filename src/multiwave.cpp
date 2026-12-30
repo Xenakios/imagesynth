@@ -19,6 +19,7 @@ struct TripleOverView
         float lowbandgain = 0.0f;
         float midbandgain = 0.0f;
         float highbandgain = 0.0f;
+        float percentages[3] = {};
     };
     std::array<sst::filters::Biquad::BiquadFilter<TripleOverView, 128>, 3> filters;
 
@@ -54,6 +55,11 @@ struct TripleOverView
             float hipassed = filters[2].process_sample(history[i]);
             maxhigh = std::max(std::abs(hipassed), maxhigh);
         }
+        float sum = maxlow + maxmid + maxhigh;
+        float scaler = sum > 0.0f ? 1.0f / sum : 0.0f;
+        result.percentages[0] = scaler * maxlow;
+        result.percentages[1] = scaler * maxmid;
+        result.percentages[2] = scaler * maxhigh;
         result.gain = maxpeak;
         result.lowbandgain = maxlow;
         result.midbandgain = maxmid;
@@ -98,7 +104,7 @@ inline void testmultiwave()
 {
 
     choc::audio::WAVAudioFileFormat<false> format;
-    auto reader = format.createReader(R"(C:\MusicAudio\sourcesamples\_count.wav)");
+    auto reader = format.createReader(R"(E:\MusicAudio\sourcesamples\count.wav)");
     if (!reader)
         throw std::runtime_error("could not open audio file");
     if (reader->getProperties().numChannels != 1)
@@ -117,23 +123,24 @@ inline void testmultiwave()
     int laneh = peakh / 3;
     for (int x = 0; x < ov.analysis_items.size(); ++x)
     {
-        int h = ov.analysis_items[x].lowbandgain * laneh;
-        int laney = laneh * 2;
-        for (int y = 0; y < h; ++y)
+        float spans[3];
+        float s = 0.0f;
+        for (int i = 0; i < 3; ++i)
         {
-            img.set_pixel_safe(x, laneh - y + laney, 65535);
+            s += ov.analysis_items[x].percentages[i];
+            spans[i] = s;
         }
-        h = ov.analysis_items[x].midbandgain * laneh;
-        laney = laneh * 1;
-        for (int y = 0; y < h; ++y)
+        int sumlevel = peakh * ov.analysis_items[x].gain;
+        int offy = peakh - sumlevel;
+        for (int y = 0; y < sumlevel; ++y)
         {
-            img.set_pixel_safe(x, laneh - y + laney, 65535);
-        }
-        h = ov.analysis_items[x].highbandgain * laneh;
-        laney = laneh * 0;
-        for (int y = 0; y < h; ++y)
-        {
-            img.set_pixel_safe(x, laneh - y + laney, 65535);
+            float normy = 1.0 / sumlevel * y;
+            if (normy >= 0.0f && normy < spans[0])
+                img.set_pixel_safe(x, peakh - y, 5000);
+            else if (normy >= spans[0] && normy < spans[1])
+                img.set_pixel_safe(x, peakh - y, 32768);
+            else if (normy >= spans[1] && normy <= 1.0f)
+                img.set_pixel_safe(x, peakh - y, 65535);
         }
     }
     save_gray16_png(img,
