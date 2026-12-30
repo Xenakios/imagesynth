@@ -138,7 +138,7 @@ inline void testmultiwave(std::string wavpath)
         {
             float normy = 1.0 / sumlevel * y;
             if (normy >= 0.0f && normy < spans[0])
-                img.set_pixel_safe(x, peakh - y, 5000);
+                img.set_pixel_safe(x, peakh - y, 10000);
             else if (normy >= spans[0] && normy < spans[1])
                 img.set_pixel_safe(x, peakh - y, 32768);
             else if (normy >= spans[1] && normy <= 1.0f)
@@ -152,6 +152,16 @@ inline void testmultiwave(std::string wavpath)
 int main(int argc, char **argv)
 {
     if (argc > 1)
-        testmultiwave(argv[1]);
+    {
+        try
+        {
+            testmultiwave(argv[1]);
+        }
+        catch (std::exception &ex)
+        {
+            fmt::println("{}", ex.what());
+        }
+    }
+
     return 0;
 }
