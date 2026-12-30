@@ -45,14 +45,17 @@ struct TripleOverView
         float maxlow = 0.0f;
         float maxmid = 0.0f;
         float maxhigh = 0.0f;
+        double rms_sum = 0.0;
         for (int i = 0; i < history.size(); ++i)
         {
-            maxpeak = std::max(maxpeak, std::abs(history[i]));
-            float lowpassed = filters[0].process_sample(history[i]);
+            float sample = history[i];
+            rms_sum += sample * sample;
+            maxpeak = std::max(maxpeak, std::abs(sample));
+            float lowpassed = filters[0].process_sample(sample);
             maxlow = std::max(std::abs(lowpassed), maxlow);
-            float bandpassed = filters[1].process_sample(history[i]);
+            float bandpassed = filters[1].process_sample(sample);
             maxmid = std::max(std::abs(bandpassed), maxmid);
-            float hipassed = filters[2].process_sample(history[i]);
+            float hipassed = filters[2].process_sample(sample);
             maxhigh = std::max(std::abs(hipassed), maxhigh);
         }
         globalpeak = std::max(globalpeak, maxpeak);
@@ -61,7 +64,7 @@ struct TripleOverView
         result.percentages[0] = scaler * maxlow;
         result.percentages[1] = scaler * maxmid;
         result.percentages[2] = scaler * maxhigh;
-        result.gain = maxpeak;
+        result.gain = maxpeak; //std::sqrt(rms_sum / blocksize);
         result.lowbandgain = maxlow;
         result.midbandgain = maxmid;
         result.highbandgain = maxhigh;
