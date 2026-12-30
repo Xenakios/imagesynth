@@ -11,7 +11,7 @@ include_directories(
     libs/sst-basic-blocks/include
     libs/sst-cpputils/include
     libs/fmt/include
-    # libs/sst-filters/include
+    libs/sst-filters/include
     libs/tuning-library/include
     libs/simde
     libs/sst-basic-blocks/libs

@@ -1,11 +1,18 @@
 #include "audio/choc_AudioFileFormat_WAV.h"
 #include "audio/choc_SampleBuffers.h"
 #include <vector>
+#include <array>
 #include "fmt/format.h"
 #include "synimage.h"
+#include "sst/filters/BiquadFilter.h"
 
 struct TripleOverView
 {
+    static float note_to_pitch_ignoring_tuning(float p)
+    {
+        return 440.0 * std::pow(2.0, 1.0 / 12 * (p - 9));
+    }
+    double dsamplerate_inv = 0.0f;
     struct Item
     {
         float gain = 0.0f;
@@ -13,30 +20,52 @@ struct TripleOverView
         float midbandgain = 0.0f;
         float highbandgain = 0.0f;
     };
+    std::array<sst::filters::Biquad::BiquadFilter<TripleOverView, 128>, 3> filters;
+
     std::vector<Item> analysis_items;
     std::vector<float> history;
     int blocksize = 256;
     int pos = 0;
-    TripleOverView(int bsize) : blocksize(bsize)
+    TripleOverView(int bsize, double samplerate) : filters{this, this, this}, blocksize(bsize)
     {
+        dsamplerate_inv = 1.0 / samplerate;
         analysis_items.reserve(256);
         history.reserve(bsize);
+        for (auto &f : filters)
+            f.coeff_instantize();
+        filters[0].coeff_LP(filters[0].calc_omega_from_Hz(250.0), filters[0].calc_v1_Q(0.0));
+        filters[1].coeff_BP(filters[1].calc_omega_from_Hz(1000.0), filters[1].calc_v1_Q(0.0));
+        filters[2].coeff_HP(filters[2].calc_omega_from_Hz(5000.0), filters[2].calc_v1_Q(0.0));
     }
     [[nodiscard]] Item perform_analysis()
     {
         Item result;
         float maxpeak = 0.0f;
+        float maxlow = 0.0f;
+        float maxmid = 0.0f;
+        float maxhigh = 0.0f;
         for (int i = 0; i < history.size(); ++i)
         {
-            maxpeak = std::max(std::abs(history[i]), maxpeak);
+            maxpeak = std::max(maxpeak, std::abs(history[i]));
+            float lowpassed = filters[0].process_sample(history[i]);
+            maxlow = std::max(std::abs(lowpassed), maxlow);
+            float bandpassed = filters[1].process_sample(history[i]);
+            maxmid = std::max(std::abs(bandpassed), maxmid);
+            float hipassed = filters[2].process_sample(history[i]);
+            maxhigh = std::max(std::abs(hipassed), maxhigh);
         }
         result.gain = maxpeak;
+        result.lowbandgain = maxlow;
+        result.midbandgain = maxmid;
+        result.highbandgain = maxhigh;
         return result;
     }
     void reset()
     {
         history.clear();
         analysis_items.clear();
+        for (auto &f : filters)
+            f.suspend();
     }
     void push(choc::buffer::ChannelArrayView<float> buffer)
     {
@@ -67,13 +96,14 @@ struct TripleOverView
 
 inline void testmultiwave()
 {
-    TripleOverView ov{256};
+
     choc::audio::WAVAudioFileFormat<false> format;
     auto reader = format.createReader(R"(C:\MusicAudio\sourcesamples\_count.wav)");
     if (!reader)
         throw std::runtime_error("could not open audio file");
     if (reader->getProperties().numChannels != 1)
         throw std::runtime_error("only mono files supported now");
+    TripleOverView ov{256, reader->getProperties().sampleRate};
     auto numframes = reader->getProperties().numFrames;
     choc::buffer::ChannelArrayBuffer<float> buffer{1, (unsigned int)numframes};
     reader->readFrames(0, buffer.getView());
@@ -82,13 +112,28 @@ inline void testmultiwave()
     fmt::println("{} analysis items, {} samples in history", ov.analysis_items.size(),
                  ov.history.size());
     Gray16Image img;
-    img.resize(ov.analysis_items.size(), 768);
+    int peakh = 768;
+    img.resize(ov.analysis_items.size(), peakh);
+    int laneh = peakh / 3;
     for (int x = 0; x < ov.analysis_items.size(); ++x)
     {
-        int peakh = ov.analysis_items[x].gain * 768;
-        for (int y = 0; y < peakh; ++y)
+        int h = ov.analysis_items[x].lowbandgain * laneh;
+        int laney = laneh * 2;
+        for (int y = 0; y < h; ++y)
         {
-            img.set_pixel_safe(x, 768-y, 65535);
+            img.set_pixel_safe(x, laneh - y + laney, 65535);
+        }
+        h = ov.analysis_items[x].midbandgain * laneh;
+        laney = laneh * 1;
+        for (int y = 0; y < h; ++y)
+        {
+            img.set_pixel_safe(x, laneh - y + laney, 65535);
+        }
+        h = ov.analysis_items[x].highbandgain * laneh;
+        laney = laneh * 0;
+        for (int y = 0; y < h; ++y)
+        {
+            img.set_pixel_safe(x, laneh - y + laney, 65535);
         }
     }
     save_gray16_png(img,
