@@ -162,6 +162,26 @@ struct Gray16Image
     }
 };
 
+class RGB16
+{
+  public:
+    struct RGBPixel
+    {
+        uint16_t red = 0;
+        uint16_t green = 0;
+        uint16_t blue = 0;
+    };
+    std::vector<RGBPixel> pixels;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    void resize(uint32_t w, uint32_t h) { pixels.resize(w * h); }
+    void set_pixel_safe(uint32_t x, uint32_t y, RGBPixel pix)
+    {
+        if (x < width && y < height)
+            pixels[y * width + x] = pix;
+    }
+};
+
 inline void load_png(std::string filename, Gray16Image &result)
 {
     png_image image{};
@@ -194,7 +214,8 @@ inline void load_png(std::string filename, Gray16Image &result)
     png_image_free(&image);
 }
 
-inline bool save_gray16_png(const Gray16Image &img, std::string filename)
+template <typename ImageType>
+inline bool save_gray16_png(const ImageType &img, std::string filename)
 {
     if (img.width == 0 || img.height == 0 || img.pixels.size() < size_t(img.width) * img.height)
         return false;
@@ -228,11 +249,15 @@ inline bool save_gray16_png(const Gray16Image &img, std::string filename)
 
     png_init_io(png_ptr, fp);
 
+    auto ofor = PNG_COLOR_TYPE_GRAY;
+    if constexpr (std::is_same_v<ImageType, RGB16>)
+    {
+        ofor = PNG_COLOR_TYPE_RGB;
+    }
     // 16-bit grayscale, no interlace, default compression
     png_set_IHDR(png_ptr, info_ptr, img.width, img.height,
                  16, // bit depth
-                 PNG_COLOR_TYPE_GRAY, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
-                 PNG_FILTER_TYPE_DEFAULT);
+                 ofor, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
 
     png_write_info(png_ptr, info_ptr);
 

@@ -6,6 +6,9 @@
 #include "synimage.h"
 #include "sst/filters/BiquadFilter.h"
 #include "xap_utils.h"
+#define cimg_use_png
+#define cimg_verbosity 1
+#include "CImg.h"
 
 struct TripleOverView
 {
@@ -28,16 +31,17 @@ struct TripleOverView
     std::vector<float> history;
     int blocksize = 256;
     float globalpeak = 0.0f;
-    TripleOverView(int bsize, double samplerate) : filters{this, this, this}, blocksize(bsize)
+    TripleOverView(int bsize, double samplerate, float locut, float midcut, float hicut)
+        : filters{this, this, this}, blocksize(bsize)
     {
         dsamplerate_inv = 1.0 / samplerate;
         analysis_items.reserve(256);
         history.reserve(bsize);
         for (auto &f : filters)
             f.coeff_instantize();
-        filters[0].coeff_LP(filters[0].calc_omega_from_Hz(250.0), filters[0].calc_v1_Q(0.0));
-        filters[1].coeff_BP(filters[1].calc_omega_from_Hz(1000.0), filters[1].calc_v1_Q(0.0));
-        filters[2].coeff_HP(filters[2].calc_omega_from_Hz(5000.0), filters[2].calc_v1_Q(0.0));
+        filters[0].coeff_LP(filters[0].calc_omega_from_Hz(locut), filters[0].calc_v1_Q(0.0));
+        filters[1].coeff_BP(filters[1].calc_omega_from_Hz(midcut), filters[1].calc_v1_Q(0.0));
+        filters[2].coeff_HP(filters[2].calc_omega_from_Hz(hicut), filters[2].calc_v1_Q(0.0));
     }
     [[nodiscard]] Item perform_analysis()
     {
@@ -106,7 +110,7 @@ struct TripleOverView
     }
 };
 
-inline void testmultiwave(std::string wavpath)
+inline void testmultiwave(std::string wavpath, std::array<float, 3> cutoffs)
 {
     choc::audio::WAVAudioFileFormat<false> format;
     auto reader = format.createReader(wavpath);
@@ -114,7 +118,7 @@ inline void testmultiwave(std::string wavpath)
         throw std::runtime_error("could not open audio file");
     if (reader->getProperties().numChannels != 1)
         throw std::runtime_error("only mono files supported now");
-    TripleOverView ov{256, reader->getProperties().sampleRate};
+    TripleOverView ov{256, reader->getProperties().sampleRate, cutoffs[0], cutoffs[1], cutoffs[2]};
     auto numframes = reader->getProperties().numFrames;
     choc::buffer::ChannelArrayBuffer<float> buffer{1, (unsigned int)numframes};
     reader->readFrames(0, buffer.getView());
@@ -123,10 +127,11 @@ inline void testmultiwave(std::string wavpath)
     float gainscaler = ov.globalpeak > 0.0f ? 0.99 / ov.globalpeak : 1.0f;
     fmt::println("{} analysis items, max peak {}dB", ov.analysis_items.size(),
                  xenakios::gainToDecibels(ov.globalpeak));
-    Gray16Image img;
+    // Gray16Image img;
     int peakh = 768;
-    img.resize(ov.analysis_items.size(), peakh);
-    int laneh = peakh / 3;
+    // cimg_library::CImg<unsigned short> img(ov.analysis_items.size(), peakh, 1, 1, 0);
+    // img.resize(ov.analysis_items.size(), peakh);
+    cimg_library::CImg<unsigned short> img(ov.analysis_items.size(), peakh, 1, 3, 0);
     for (int x = 0; x < ov.analysis_items.size(); ++x)
     {
         const auto &item = ov.analysis_items[x];
@@ -136,7 +141,7 @@ inline void testmultiwave(std::string wavpath)
         // Clamp to peakh so we don't draw out of bounds; keeps set_pixel_safe cheap.
         int sumlevel = static_cast<int>(peakh * item.gain * gainscaler);
         if (sumlevel <= 0)
-            return;
+            continue;
         sumlevel = std::min(sumlevel, peakh); // <<< don't draw past the top
 
         // Cumulative normalized boundaries (spans)
@@ -156,14 +161,21 @@ inline void testmultiwave(std::string wavpath)
 
         // Three straight-line fills. No per-pixel division or float comparisons.
         for (int y = 0; y < b0; ++y)
-            img.set_pixel_safe(x, peakh - y, 10000);
+            if (peakh - y >= 0 && peakh - y < img.height())
+                img(x, peakh - y, 0) = 65535;
+
         for (int y = b0; y < b1; ++y)
-            img.set_pixel_safe(x, peakh - y, 32768);
+            if (peakh - y >= 0 && peakh - y < img.height())
+                img(x, peakh - y, 1) = 65535;
+        // img.set_pixel_safe(x, peakh - y, 32768);
         for (int y = b1; y < sumlevel; ++y)
-            img.set_pixel_safe(x, peakh - y, 65535);
+            if (peakh - y >= 0 && peakh - y < img.height())
+                img(x, peakh - y, 2) = 65535;
+        // img.set_pixel_safe(x, peakh - y, 65535);
     }
-    save_gray16_png(img,
-                    R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
+    img.save(R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
+    // save_gray16_png(img,
+    //                 R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
 }
 
 int main(int argc, char **argv)
@@ -172,12 +184,23 @@ int main(int argc, char **argv)
     {
         try
         {
-            testmultiwave(argv[1]);
+            std::array<float, 3> cutoffs{250.0f, 1000.0f, 5000.0f};
+            if (argc == 2)
+                testmultiwave(argv[1], cutoffs);
+            if (argc == 5)
+                testmultiwave(argv[1],
+                              {std::stof(argv[2]), std::stof(argv[3]), std::stof(argv[4])});
         }
         catch (std::exception &ex)
         {
             fmt::println("{}", ex.what());
+            return 1;
         }
+    }
+    else
+    {
+        fmt::println("not enough arguments");
+        return 1;
     }
 
     return 0;

@@ -17,6 +17,7 @@ include_directories(
     libs/sst-basic-blocks/libs
     libs/zlib
     libs/libpng
+    libs/CImg
 )
 
 add_subdirectory(libs/fmt ignore EXCLUDE_FROM_ALL)
