@@ -176,17 +176,19 @@ inline void testmultiwave(std::string wavpath, std::array<float, 3> cutoffs)
         b0 = std::clamp(b0, 0, sumlevel);
         b1 = std::clamp(b1, b0, sumlevel);
 
-        // Three straight-line fills. No per-pixel division or float comparisons.
-        for (int y = 0; y < b0; ++y)
-            set_pixel_safe(img, x, peakh - y, 65535, 0, 0);
-        for (int y = b0; y < b1; ++y)
-            set_pixel_safe(img, x, peakh - y, 0, 65535, 0);
-        for (int y = b1; y < sumlevel; ++y)
-            set_pixel_safe(img, x, peakh - y, 0, 65535, 65535);
+        const uint16_t color_red[] = {65535, 0, 0};
+        const uint16_t color_green[] = {0, 65535, 0};
+        const uint16_t color_cyan[] = {0, 65535, 65535};
+        const uint16_t color_yellow[] = {65535, 65535, 0};
+        const uint16_t color_blue[] = {0, 0, 65535};
+        const uint16_t color_white[] = {65535, 65535, 65535};
+        const uint16_t color_black[] = {0, 0, 0};
+        const uint16_t color_gray[] = {32768, 32768, 32768};
+        img.draw_line(x, peakh, x, peakh - b0, color_red);
+        img.draw_line(x, peakh - b0, x, peakh - b1, color_green);
+        img.draw_line(x, peakh - b1, x, peakh - sumlevel, color_blue);
     }
     img.save(R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
-    // save_gray16_png(img,
-    //                 R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
 }
 
 int main(int argc, char **argv)
