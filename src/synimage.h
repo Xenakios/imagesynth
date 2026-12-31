@@ -34,6 +34,13 @@ struct Gray16Image
     {
         return pixel_safe_zero(x, y) / 65535.0f;
     }
+    // unsafe access, ensure yourself x and y are valid
+    void set_pixel(uint32_t x, uint32_t y, uint16_t pix)
+    {
+        assert(x < width);
+        assert(y < height);
+        pixels[y * width + x] = pix;
+    }
     void set_pixel_safe(uint32_t x, uint32_t y, uint16_t pix)
     {
         if (x < width && y < height)

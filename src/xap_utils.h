@@ -183,6 +183,15 @@ static Type decibelsToGain(Type decibels, Type minusInfinityDb = Type(-100))
     return decibels > minusInfinityDb ? std::pow(Type(10.0), decibels * Type(0.05)) : Type();
 }
 
+template <std::floating_point Type> static Type gainToDecibels(Type gain)
+{
+    if (gain < 0.0)
+        throw std::invalid_argument("gain must be non-negative");
+    if (gain == 0.0)
+        return -std::numeric_limits<double>::infinity();
+    return 20.0 * std::log10(gain);
+}
+
 struct CrossThreadMessage
 {
     CrossThreadMessage() {}
@@ -554,7 +563,7 @@ template <typename T>
     }
 }
 */
-// assuming the no loop version above actually works properly, we should remove this 
+// assuming the no loop version above actually works properly, we should remove this
 // looping version...
 // note that limits can't be the same and the loop may run for long!
 // looks like this is broken...need to explore further
@@ -698,7 +707,6 @@ template <typename T> class SingleThreadedFifo
     std::size_t tail_ = 0; // next read position
     std::size_t size_ = 0; // current element count
 };
-
 
 class VecToStreamAdapter
 {

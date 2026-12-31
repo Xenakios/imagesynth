@@ -5,6 +5,7 @@
 #include "fmt/format.h"
 #include "synimage.h"
 #include "sst/filters/BiquadFilter.h"
+#include "xap_utils.h"
 
 struct TripleOverView
 {
@@ -64,7 +65,7 @@ struct TripleOverView
         result.percentages[0] = scaler * maxlow;
         result.percentages[1] = scaler * maxmid;
         result.percentages[2] = scaler * maxhigh;
-        result.gain = maxpeak; //std::sqrt(rms_sum / blocksize);
+        result.gain = maxpeak; // std::sqrt(rms_sum / blocksize);
         result.lowbandgain = maxlow;
         result.midbandgain = maxmid;
         result.highbandgain = maxhigh;
@@ -120,33 +121,46 @@ inline void testmultiwave(std::string wavpath)
     ov.push(buffer.getView());
     ov.finalize();
     float gainscaler = ov.globalpeak > 0.0f ? 0.99 / ov.globalpeak : 1.0f;
-    fmt::println("{} analysis items, {} samples in history", ov.analysis_items.size(),
-                 ov.history.size());
+    fmt::println("{} analysis items, max peak {}dB", ov.analysis_items.size(),
+                 xenakios::gainToDecibels(ov.globalpeak));
     Gray16Image img;
     int peakh = 768;
     img.resize(ov.analysis_items.size(), peakh);
     int laneh = peakh / 3;
     for (int x = 0; x < ov.analysis_items.size(); ++x)
     {
-        float spans[3];
-        float s = 0.0f;
-        for (int i = 0; i < 3; ++i)
-        {
-            s += ov.analysis_items[x].percentages[i];
-            spans[i] = s;
-        }
-        int sumlevel = peakh * ov.analysis_items[x].gain * gainscaler;
-        int offy = peakh - sumlevel;
-        for (int y = 0; y < sumlevel; ++y)
-        {
-            float normy = 1.0 / sumlevel * y;
-            if (normy >= 0.0f && normy < spans[0])
-                img.set_pixel_safe(x, peakh - y, 10000);
-            else if (normy >= spans[0] && normy < spans[1])
-                img.set_pixel_safe(x, peakh - y, 32768);
-            else if (normy >= spans[1] && normy <= 1.0f)
-                img.set_pixel_safe(x, peakh - y, 65535);
-        }
+        const auto &item = ov.analysis_items[x];
+        const float *pct = item.percentages;
+
+        // If it fits in int (it should — it's a pixel count), skip the float math entirely.
+        // Clamp to peakh so we don't draw out of bounds; keeps set_pixel_safe cheap.
+        int sumlevel = static_cast<int>(peakh * item.gain * gainscaler);
+        if (sumlevel <= 0)
+            return;
+        sumlevel = std::min(sumlevel, peakh); // <<< don't draw past the top
+
+        // Cumulative normalized boundaries (spans)
+        const float span0 = pct[0];
+        const float span1 = pct[0] + pct[1];
+
+        // Convert to integer pixel boundaries.
+        //   y < span0*sumlevel       -> segment 0 (dark)
+        //   span0*sumlevel <= y < span1*sumlevel -> segment 1 (mid)
+        //   y >= span1*sumlevel      -> segment 2 (bright)
+        // ceil() gives the smallest integer y that lands in the *next* segment,
+        // matching the original "< span" / ">= span" inequalities.
+        int b0 = static_cast<int>(std::ceil(span0 * sumlevel));
+        int b1 = static_cast<int>(std::ceil(span1 * sumlevel));
+        b0 = std::clamp(b0, 0, sumlevel);
+        b1 = std::clamp(b1, b0, sumlevel);
+
+        // Three straight-line fills. No per-pixel division or float comparisons.
+        for (int y = 0; y < b0; ++y)
+            img.set_pixel_safe(x, peakh - y, 10000);
+        for (int y = b0; y < b1; ++y)
+            img.set_pixel_safe(x, peakh - y, 32768);
+        for (int y = b1; y < sumlevel; ++y)
+            img.set_pixel_safe(x, peakh - y, 65535);
     }
     save_gray16_png(img,
                     R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
