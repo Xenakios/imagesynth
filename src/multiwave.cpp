@@ -85,9 +85,15 @@ struct TripleOverView
     }
     void push(choc::buffer::ChannelArrayView<float> buffer)
     {
+        auto nch = buffer.getNumChannels();
+        float scaler = 1.0f / nch;
         for (int i = 0; i < buffer.getNumFrames(); ++i)
         {
-            history.push_back(buffer.getSample(0, i));
+            float chansum = 0.0f;
+            for (int chan = 0; chan < nch; ++chan)
+                chansum += buffer.getSample(chan, i);
+            chansum *= scaler;
+            history.push_back(chansum);
             if (history.size() == blocksize)
             {
                 auto it = perform_analysis();
@@ -110,17 +116,28 @@ struct TripleOverView
     }
 };
 
+template <typename ImgType>
+inline void set_pixel_safe(ImgType &img, uint32_t x, uint32_t y, uint16_t red, uint16_t green,
+                           uint16_t blue)
+{
+    if (x < img.width() && y < img.height())
+    {
+        img(x, y, 0) = red;
+        img(x, y, 1) = green;
+        img(x, y, 2) = blue;
+    }
+}
+
 inline void testmultiwave(std::string wavpath, std::array<float, 3> cutoffs)
 {
     choc::audio::WAVAudioFileFormat<false> format;
     auto reader = format.createReader(wavpath);
     if (!reader)
         throw std::runtime_error("could not open audio file");
-    if (reader->getProperties().numChannels != 1)
-        throw std::runtime_error("only mono files supported now");
     TripleOverView ov{256, reader->getProperties().sampleRate, cutoffs[0], cutoffs[1], cutoffs[2]};
     auto numframes = reader->getProperties().numFrames;
-    choc::buffer::ChannelArrayBuffer<float> buffer{1, (unsigned int)numframes};
+    choc::buffer::ChannelArrayBuffer<float> buffer{reader->getProperties().numChannels,
+                                                   (unsigned int)numframes};
     reader->readFrames(0, buffer.getView());
     ov.push(buffer.getView());
     ov.finalize();
@@ -161,17 +178,11 @@ inline void testmultiwave(std::string wavpath, std::array<float, 3> cutoffs)
 
         // Three straight-line fills. No per-pixel division or float comparisons.
         for (int y = 0; y < b0; ++y)
-            if (peakh - y >= 0 && peakh - y < img.height())
-                img(x, peakh - y, 0) = 65535;
-
+            set_pixel_safe(img, x, peakh - y, 65535, 0, 0);
         for (int y = b0; y < b1; ++y)
-            if (peakh - y >= 0 && peakh - y < img.height())
-                img(x, peakh - y, 1) = 65535;
-        // img.set_pixel_safe(x, peakh - y, 32768);
+            set_pixel_safe(img, x, peakh - y, 0, 65535, 0);
         for (int y = b1; y < sumlevel; ++y)
-            if (peakh - y >= 0 && peakh - y < img.height())
-                img(x, peakh - y, 2) = 65535;
-        // img.set_pixel_safe(x, peakh - y, 65535);
+            set_pixel_safe(img, x, peakh - y, 0, 65535, 65535);
     }
     img.save(R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
     // save_gray16_png(img,
