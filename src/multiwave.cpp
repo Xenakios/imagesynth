@@ -128,6 +128,20 @@ inline void set_pixel_safe(ImgType &img, uint32_t x, uint32_t y, uint16_t red, u
     }
 }
 
+const uint16_t color_red[] = {65535, 0, 0};
+const uint16_t color_green[] = {0, 65535, 0};
+const uint16_t color_cyan[] = {0, 65535, 65535};
+const uint16_t color_yellow[] = {65535, 65535, 0};
+const uint16_t color_blue[] = {0, 0, 65535};
+const uint16_t color_white[] = {65535, 65535, 65535};
+const uint16_t color_black[] = {0, 0, 0};
+const uint16_t color_gray[] = {32768, 32768, 32768};
+
+inline std::array<uint16_t, 3> make_gray(float level)
+{
+    return {(uint16_t)(65535 * level), (uint16_t)(65535 * level), (uint16_t)(65535 * level)};
+}
+
 inline void testmultiwave(std::string wavpath, std::array<float, 3> cutoffs)
 {
     choc::audio::WAVAudioFileFormat<false> format;
@@ -175,46 +189,32 @@ inline void testmultiwave(std::string wavpath, std::array<float, 3> cutoffs)
         int b1 = static_cast<int>(std::ceil(span1 * sumlevel));
         b0 = std::clamp(b0, 0, sumlevel);
         b1 = std::clamp(b1, b0, sumlevel);
-
-        const uint16_t color_red[] = {65535, 0, 0};
-        const uint16_t color_green[] = {0, 65535, 0};
-        const uint16_t color_cyan[] = {0, 65535, 65535};
-        const uint16_t color_yellow[] = {65535, 65535, 0};
-        const uint16_t color_blue[] = {0, 0, 65535};
-        const uint16_t color_white[] = {65535, 65535, 65535};
-        const uint16_t color_black[] = {0, 0, 0};
-        const uint16_t color_gray[] = {32768, 32768, 32768};
-        img.draw_line(x, peakh, x, peakh - b0, color_red);
-        img.draw_line(x, peakh - b0, x, peakh - b1, color_green);
-        img.draw_line(x, peakh - b1, x, peakh - sumlevel, color_blue);
+        auto color = make_gray(0.1);
+        img.draw_line(x, peakh, x, peakh - b0, color.data());
+        color = make_gray(0.5);
+        img.draw_line(x, peakh - b0, x, peakh - b1, color.data());
+        color = make_gray(1.0);
+        img.draw_line(x, peakh - b1, x, peakh - sumlevel, color.data());
     }
     img.save(R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\audio_overview.png)");
 }
 
 int main(int argc, char **argv)
 {
-    if (argc > 1)
+    try
     {
-        try
-        {
-            std::array<float, 3> cutoffs{250.0f, 1000.0f, 5000.0f};
-            if (argc == 2)
-                testmultiwave(argv[1], cutoffs);
-            if (argc == 5)
-                testmultiwave(argv[1],
-                              {std::stof(argv[2]), std::stof(argv[3]), std::stof(argv[4])});
-        }
-        catch (std::exception &ex)
-        {
-            fmt::println("{}", ex.what());
-            return 1;
-        }
+        std::array<float, 3> cutoffs{250.0f, 1000.0f, 5000.0f};
+        if (argc == 2)
+            testmultiwave(argv[1], cutoffs);
+        else if (argc == 5)
+            testmultiwave(argv[1], {std::stof(argv[2]), std::stof(argv[3]), std::stof(argv[4])});
+        else
+            throw std::runtime_error("invalid number of arguments");
     }
-    else
+    catch (std::exception &ex)
     {
-        fmt::println("not enough arguments");
+        fmt::println("{}", ex.what());
         return 1;
     }
-
     return 0;
 }
