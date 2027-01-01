@@ -17,7 +17,7 @@ inline void draw_thumb(MultiBandAudioThumbNail &ov, const ImVec4 &locolor, const
     for (int x = 0; x < ov.analysis_items_count(); ++x)
     {
         const auto &item = ov.get_analysis_frame(x);
-        bool clipped = item.gain * gainscaler >= 1.0f;
+        bool clipped = (item.gain * gainscaler) >= 1.0f;
         const float *pct = item.percentages;
 
         // If it fits in int (it should — it's a pixel count), skip the float math entirely.
@@ -204,7 +204,7 @@ int main()
         if (wavestate.empty() && ov.analysis_items_count())
         {
             int peakh = 400;
-            float gainscaler = 1.0 / ov.globalpeak * gain;
+            float gainscaler = (1.0 / ov.globalpeak) * gain;
             draw_thumb(ov, locolor, midcolor, hicolor, draw, pos, peakh, gainscaler);
             ImGui::Dummy(ImVec2(ov.analysis_items_count(), peakh));
         }
