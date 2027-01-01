@@ -41,7 +41,6 @@ inline void draw_thumb(MultiBandAudioThumbNail &ov, const ImVec4 &locolor, const
         int b1 = static_cast<int>(std::ceil(span1 * sumlevel));
         b0 = std::clamp(b0, 0, sumlevel);
         b1 = std::clamp(b1, b0, sumlevel);
-        // auto color = make_gray(0.1);
         draw->AddLine(ImVec2(pos.x + x, pos.y + peakh), ImVec2(pos.x + x, pos.y + (peakh - b0)),
                       ImGui::ColorConvertFloat4ToU32(locolor));
         draw->AddLine(ImVec2(pos.x + x, pos.y + (peakh - b0)),
@@ -66,6 +65,26 @@ void DropCallback(GLFWwindow *window, int count, const char **paths)
     {
         droppedFiles.push_back(paths[i]);
     }
+}
+
+inline choc::value::Value color_to_value(ImVec4 color)
+{
+    auto result = choc::value::createObject("c");
+    result.setMember("r", color.x);
+    result.setMember("g", color.y);
+    result.setMember("b", color.z);
+    result.setMember("a", color.w);
+    return result;
+}
+
+inline void color_from_value(choc::value::ValueView v, ImVec4 &dest)
+{
+    if (!v.isObject())
+        return;
+    dest.x = v["r"].getWithDefault(0.0f);
+    dest.y = v["g"].getWithDefault(0.0f);
+    dest.z = v["b"].getWithDefault(0.0f);
+    dest.w = v["a"].getWithDefault(0.0f);
 }
 
 int main()
@@ -115,8 +134,12 @@ int main()
         droppedFiles.push_back(restoredstate["filepath"].getWithDefault(""));
     }
     ImVec4 locolor = ImVec4(1.0f, 0.0f, 0.0f, 1.0f);
+    color_from_value(restoredstate["lowcolor"], locolor);
     ImVec4 midcolor = {0.0f, 1.0f, 0.0f, 1.0f};
+    color_from_value(restoredstate["midcolor"], midcolor);
     ImVec4 hicolor = {0.0f, 1.0f, 1.0f, 1.0f};
+    color_from_value(restoredstate["highcolor"], hicolor);
+
     choc::buffer::ChannelArrayBuffer<float> buffer;
     std::string currentlyloaded;
     std::string wavestate = "No audio file loaded";
@@ -126,6 +149,7 @@ int main()
         glfwPollEvents();
         if (!droppedFiles.empty())
         {
+            currentlyloaded.clear();
             auto reader = format.createReader(droppedFiles.back());
             if (reader)
             {
@@ -170,9 +194,9 @@ int main()
             ov.finalize();
             // std::cout << locut << " " << midcut << " " << hicut << std::endl;
         }
-        ImGui::ColorEdit4("Waveform bass color", (float *)&locolor);
-        ImGui::ColorEdit4("Waveform mids color", (float *)&midcolor);
-        ImGui::ColorEdit4("Waveform treble color", (float *)&hicolor);
+        ImGui::ColorEdit4("Waveform bass color", (float *)&locolor, ImGuiColorEditFlags_NoInputs);
+        ImGui::ColorEdit4("Waveform mids color", (float *)&midcolor, ImGuiColorEditFlags_NoInputs);
+        ImGui::ColorEdit4("Waveform treble color", (float *)&hicolor, ImGuiColorEditFlags_NoInputs);
         // if (ImGui::Button("Click me"))
         //     std::cout << "Button clicked!\n";
         ImDrawList *draw = ImGui::GetWindowDrawList();
@@ -206,6 +230,9 @@ int main()
     auto state = choc::value::createObject("state");
     state.setMember("volume", volume);
     state.setMember("hicutoff", hicut);
+    state.setMember("lowcolor", color_to_value(locolor));
+    state.setMember("midcolor", color_to_value(midcolor));
+    state.setMember("highcolor", color_to_value(hicolor));
     if (!currentlyloaded.empty())
         state.setMember("filepath", currentlyloaded);
     auto jsontxt = choc::json::toString(state, true);
