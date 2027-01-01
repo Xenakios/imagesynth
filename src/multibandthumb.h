@@ -46,9 +46,8 @@ struct MultiBandAudioThumbNail
         history.reserve(bsize);
         for (auto &f : filters)
             f.coeff_instantize();
-        filters[0].coeff_LP(filters[0].calc_omega_from_Hz(locut), filters[0].calc_v1_Q(0.0));
-        filters[1].coeff_BP(filters[1].calc_omega_from_Hz(midcut), filters[1].calc_v1_Q(0.0));
-        filters[2].coeff_HP(filters[2].calc_omega_from_Hz(hicut), filters[2].calc_v1_Q(0.0));
+        reset(locut,midcut,hicut);
+        
     }
     [[nodiscard]] Item perform_analysis()
     {
@@ -82,13 +81,16 @@ struct MultiBandAudioThumbNail
         result.highbandgain = maxhigh;
         return result;
     }
-    void reset()
+    void reset(float locut, float midcut, float hicut)
     {
         globalpeak = 0.0f;
         history.clear();
         analysis_items.clear();
         for (auto &f : filters)
             f.suspend();
+        filters[0].coeff_LP(filters[0].calc_omega_from_Hz(locut), filters[0].calc_v1_Q(0.0));
+        filters[1].coeff_BP(filters[1].calc_omega_from_Hz(midcut), filters[1].calc_v1_Q(0.0));
+        filters[2].coeff_HP(filters[2].calc_omega_from_Hz(hicut), filters[2].calc_v1_Q(0.0));
     }
     void push(choc::buffer::ChannelArrayView<float> buffer)
     {
