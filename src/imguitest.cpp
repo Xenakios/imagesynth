@@ -11,12 +11,13 @@
 #include "xap_utils.h"
 
 inline void draw_thumb(MultiBandAudioThumbNail &ov, const ImVec4 &locolor, const ImVec4 &midcolor,
-                       const ImVec4 &hicolor, ImDrawList *draw, const ImVec2 &pos, int peakh,
-                       float gainscaler)
+                       const ImVec4 &hicolor, ImDrawList *draw, const ImVec2 &pos, int peakw,
+                       int peakh, float gainscaler)
 {
-    for (int x = 0; x < ov.analysis_items_count(); ++x)
+    for (int x = 0; x < peakw; ++x)
     {
-        const auto &item = ov.get_analysis_frame(x);
+        int i = std::round((double)ov.analysis_items_count() / peakw * x);
+        const auto &item = ov.get_analysis_frame(i);
         bool clipped = (item.gain * gainscaler) >= 1.0f;
         const float *pct = item.percentages;
 
@@ -178,8 +179,8 @@ int main()
         float gain = xenakios::decibelsToGain(volume);
         float slidw = 200.0f;
         ImGui::SetNextItemWidth(slidw);
-        ImGui::DragFloat("Volume", &volume, 1.0, -24.0f, 24.0f);
-        // ImGui::SliderFloat("Volume", &volume, -24.0f, 24.0f);
+        // ImGui::DragFloat("Volume", &volume, 1.0, -24.0f, 24.0f);
+        ImGui::SliderFloat("Volume", &volume, -24.0f, 24.0f);
         ImGui::SameLine();
         bool filterchanged = false;
         ImGui::SetNextItemWidth(slidw);
@@ -218,7 +219,8 @@ int main()
         {
             int peakh = 400;
             float gainscaler = (1.0 / ov.globalpeak) * gain;
-            draw_thumb(ov, locolor, midcolor, hicolor, draw, pos, peakh, gainscaler);
+            draw_thumb(ov, locolor, midcolor, hicolor, draw, pos,
+                       ImGui::GetContentRegionAvail().x - 1, peakh, gainscaler);
             ImGui::Dummy(ImVec2(ov.analysis_items_count(), peakh));
         }
         else
