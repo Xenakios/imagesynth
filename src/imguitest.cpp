@@ -51,6 +51,16 @@ inline void draw_thumb(MultiBandAudioThumbNail &ov, const ImVec4 &locolor, const
     }
 }
 
+static std::vector<std::string> droppedFiles;
+
+void DropCallback(GLFWwindow *window, int count, const char **paths)
+{
+    for (int i = 0; i < count; i++)
+    {
+        droppedFiles.push_back(paths[i]);
+    }
+}
+
 int main()
 {
     auto jsonstate = choc::file::loadFileAsString(
@@ -58,16 +68,7 @@ int main()
     auto restoredstate = choc::json::parse(jsonstate);
     std::string wavpath = R"(E:\MusicAudio\sourcesamples\count.wav)";
     choc::audio::WAVAudioFileFormat<false> format;
-    auto reader = format.createReader(wavpath);
-    if (!reader)
-        throw std::runtime_error("could not open audio file");
-    MultiBandAudioThumbNail ov{256, reader->getProperties().sampleRate, 250, 1000, 5000};
-    auto numframes = reader->getProperties().numFrames;
-    choc::buffer::ChannelArrayBuffer<float> buffer{reader->getProperties().numChannels,
-                                                   (unsigned int)numframes};
-    reader->readFrames(0, buffer.getView());
-    ov.push(buffer.getView());
-    ov.finalize();
+    MultiBandAudioThumbNail ov{256, 44100.0, 250, 1000, 5000};
 
     //  Initialize GLFW
     if (!glfwInit())
@@ -88,7 +89,7 @@ int main()
 
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
-
+    glfwSetDropCallback(window, DropCallback);
     // Initialize Dear ImGui
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -102,14 +103,36 @@ int main()
     float locut = restoredstate["locutoff"].getWithDefault(250.0f);
     float midcut = restoredstate["midcutoff"].getWithDefault(1000.0f);
     float hicut = restoredstate["hicutoff"].getWithDefault(5000.0f);
+    if (restoredstate.hasObjectMember("filepath"))
+    {
+        droppedFiles.push_back(restoredstate["filepath"].getWithDefault(""));
+    }
     ImVec4 locolor = ImVec4(1.0f, 0.0f, 0.0f, 1.0f);
     ImVec4 midcolor = {0.0f, 1.0f, 0.0f, 1.0f};
     ImVec4 hicolor = {0.0f, 1.0f, 1.0f, 1.0f};
+    choc::buffer::ChannelArrayBuffer<float> buffer;
+    std::string currentlyloaded;
     // Main loop
     while (!glfwWindowShouldClose(window))
     {
         glfwPollEvents();
-
+        if (!droppedFiles.empty())
+        {
+            auto reader = format.createReader(droppedFiles.back());
+            if (reader)
+            {
+                auto numframes = reader->getProperties().numFrames;
+                buffer = choc::buffer::ChannelArrayBuffer<float>{
+                    reader->getProperties().numChannels, (unsigned int)numframes};
+                reader->readFrames(0, buffer.getView());
+                ov.dsamplerate_inv = 1.0 / reader->getProperties().sampleRate;
+                ov.reset(locut, midcut, hicut);
+                ov.push(buffer.getView());
+                ov.finalize();
+                currentlyloaded = droppedFiles.back();
+            }
+            droppedFiles.clear();
+        }
         // Start new frame
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -122,42 +145,37 @@ int main()
         bool filterchanged = false;
         ImGui::SliderFloat("Low cutoff", &locut, 50.0f, 1000.0f, "%.0f Hz",
                            ImGuiSliderFlags_Logarithmic);
-        if (ImGui::IsItemDeactivatedAfterEdit())
-        {
-            filterchanged = true;
-        }
+        filterchanged |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SliderFloat("Mid cutoff", &midcut, 200.0f, 2000.0f, "%.0f Hz",
                            ImGuiSliderFlags_Logarithmic);
-        if (ImGui::IsItemDeactivatedAfterEdit())
-        {
-            filterchanged = true;
-        }
+        filterchanged |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SliderFloat("High cutoff", &hicut, 2000.0f, 10000.0f, "%.0f Hz",
                            ImGuiSliderFlags_Logarithmic);
-        if (ImGui::IsItemDeactivatedAfterEdit())
-        {
-            filterchanged = true;
-        }
+        filterchanged |= ImGui::IsItemDeactivatedAfterEdit();
         if (filterchanged)
         {
             ov.reset(locut, midcut, hicut);
             ov.push(buffer.getView());
             ov.finalize();
-            std::cout << locut << " " << midcut << " " << hicut << std::endl;
+            // std::cout << locut << " " << midcut << " " << hicut << std::endl;
         }
         ImGui::ColorEdit4("Waveform bass color", (float *)&locolor);
         ImGui::ColorEdit4("Waveform mids color", (float *)&midcolor);
         ImGui::ColorEdit4("Waveform treble color", (float *)&hicolor);
         // if (ImGui::Button("Click me"))
         //     std::cout << "Button clicked!\n";
-        //  ImGui::Begin("Custom Drawing");
-
         ImDrawList *draw = ImGui::GetWindowDrawList();
         ImVec2 pos = ImGui::GetCursorScreenPos();
-        int peakh = 400;
-        float gainscaler = 1.0 / ov.globalpeak * gain;
-        draw_thumb(ov, locolor, midcolor, hicolor, draw, pos, peakh, gainscaler);
-        ImGui::Dummy(ImVec2(ov.analysis_items_count(), peakh));
+        if (ov.analysis_items_count())
+        {
+            int peakh = 400;
+            float gainscaler = 1.0 / ov.globalpeak * gain;
+            draw_thumb(ov, locolor, midcolor, hicolor, draw, pos, peakh, gainscaler);
+            ImGui::Dummy(ImVec2(ov.analysis_items_count(), peakh));
+        }
+        else
+            ImGui::Text("Mo audio file loaded");
+
         ImGui::End();
 
         // Render
@@ -177,6 +195,8 @@ int main()
     auto state = choc::value::createObject("state");
     state.setMember("gain", gain);
     state.setMember("hicutoff", hicut);
+    if (!currentlyloaded.empty())
+        state.setMember("filepath", currentlyloaded);
     auto jsontxt = choc::json::toString(state, true);
     choc::file::replaceFileWithContent(
         R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\imgui.json)", jsontxt);
