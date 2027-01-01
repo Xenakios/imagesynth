@@ -244,6 +244,8 @@ int main()
     }
     auto state = choc::value::createObject("state");
     state.setMember("volume", volume);
+    state.setMember("locutoff", locut);
+    state.setMember("midcutoff", midcut);
     state.setMember("hicutoff", hicut);
     state.setMember("lowcolor", color_to_value(locolor));
     state.setMember("midcolor", color_to_value(midcolor));
