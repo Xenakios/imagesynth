@@ -6,115 +6,10 @@
 #include "synimage.h"
 #include "sst/filters/BiquadFilter.h"
 #include "xap_utils.h"
+#include "multibandthumb.h"
 #define cimg_use_png
 #define cimg_verbosity 1
 #include "CImg.h"
-
-struct TripleOverView
-{
-    static float note_to_pitch_ignoring_tuning(float p)
-    {
-        return 440.0 * std::pow(2.0, 1.0 / 12 * (p - 9));
-    }
-    double dsamplerate_inv = 0.0f;
-    struct Item
-    {
-        float gain = 0.0f;
-        float lowbandgain = 0.0f;
-        float midbandgain = 0.0f;
-        float highbandgain = 0.0f;
-        float percentages[3] = {};
-    };
-    std::array<sst::filters::Biquad::BiquadFilter<TripleOverView, 128>, 3> filters;
-
-    std::vector<Item> analysis_items;
-    std::vector<float> history;
-    int blocksize = 256;
-    float globalpeak = 0.0f;
-    TripleOverView(int bsize, double samplerate, float locut, float midcut, float hicut)
-        : filters{this, this, this}, blocksize(bsize)
-    {
-        dsamplerate_inv = 1.0 / samplerate;
-        analysis_items.reserve(256);
-        history.reserve(bsize);
-        for (auto &f : filters)
-            f.coeff_instantize();
-        filters[0].coeff_LP(filters[0].calc_omega_from_Hz(locut), filters[0].calc_v1_Q(0.0));
-        filters[1].coeff_BP(filters[1].calc_omega_from_Hz(midcut), filters[1].calc_v1_Q(0.0));
-        filters[2].coeff_HP(filters[2].calc_omega_from_Hz(hicut), filters[2].calc_v1_Q(0.0));
-    }
-    [[nodiscard]] Item perform_analysis()
-    {
-        Item result;
-        float maxpeak = 0.0f;
-        float maxlow = 0.0f;
-        float maxmid = 0.0f;
-        float maxhigh = 0.0f;
-        double rms_sum = 0.0;
-        for (int i = 0; i < history.size(); ++i)
-        {
-            float sample = history[i];
-            rms_sum += sample * sample;
-            maxpeak = std::max(maxpeak, std::abs(sample));
-            float lowpassed = filters[0].process_sample(sample);
-            maxlow = std::max(std::abs(lowpassed), maxlow);
-            float bandpassed = filters[1].process_sample(sample);
-            maxmid = std::max(std::abs(bandpassed), maxmid);
-            float hipassed = filters[2].process_sample(sample);
-            maxhigh = std::max(std::abs(hipassed), maxhigh);
-        }
-        globalpeak = std::max(globalpeak, maxpeak);
-        float sum = maxlow + maxmid + maxhigh;
-        float scaler = sum > 0.0f ? 1.0f / sum : 0.0f;
-        result.percentages[0] = scaler * maxlow;
-        result.percentages[1] = scaler * maxmid;
-        result.percentages[2] = scaler * maxhigh;
-        result.gain = maxpeak; // std::sqrt(rms_sum / blocksize);
-        result.lowbandgain = maxlow;
-        result.midbandgain = maxmid;
-        result.highbandgain = maxhigh;
-        return result;
-    }
-    void reset()
-    {
-        globalpeak = 0.0f;
-        history.clear();
-        analysis_items.clear();
-        for (auto &f : filters)
-            f.suspend();
-    }
-    void push(choc::buffer::ChannelArrayView<float> buffer)
-    {
-        auto nch = buffer.getNumChannels();
-        float scaler = 1.0f / nch;
-        for (int i = 0; i < buffer.getNumFrames(); ++i)
-        {
-            float chansum = 0.0f;
-            for (int chan = 0; chan < nch; ++chan)
-                chansum += buffer.getSample(chan, i);
-            chansum *= scaler;
-            history.push_back(chansum);
-            if (history.size() == blocksize)
-            {
-                auto it = perform_analysis();
-                analysis_items.push_back(it);
-                history.clear();
-            }
-        }
-    }
-    void finalize()
-    {
-        if (history.size() == blocksize)
-            return;
-        int remaining = blocksize - history.size();
-        for (int i = 0; i < remaining; ++i)
-        {
-            history.push_back(0.0f);
-        }
-        auto it = perform_analysis();
-        analysis_items.push_back(it);
-    }
-};
 
 template <typename ImgType>
 inline void set_pixel_safe(ImgType &img, uint32_t x, uint32_t y, uint16_t red, uint16_t green,
@@ -148,7 +43,7 @@ inline void testmultiwave(std::string wavpath, std::array<float, 3> cutoffs)
     auto reader = format.createReader(wavpath);
     if (!reader)
         throw std::runtime_error("could not open audio file");
-    TripleOverView ov{256, reader->getProperties().sampleRate, cutoffs[0], cutoffs[1], cutoffs[2]};
+    MultiBandAudioThumbNail ov{256, reader->getProperties().sampleRate, cutoffs[0], cutoffs[1], cutoffs[2]};
     auto numframes = reader->getProperties().numFrames;
     choc::buffer::ChannelArrayBuffer<float> buffer{reader->getProperties().numChannels,
                                                    (unsigned int)numframes};

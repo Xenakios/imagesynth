@@ -18,6 +18,7 @@ include_directories(
     libs/zlib
     libs/libpng
     libs/CImg
+    libs/imgui
 )
 
 add_subdirectory(libs/fmt ignore EXCLUDE_FROM_ALL)
@@ -99,3 +100,38 @@ target_compile_definitions(MultiWaveTest PRIVATE _USE_MATH_DEFINES=1)
 target_compile_options(MultiWaveTest PRIVATE -mavx2 -mfma -Rpass=loop-vectorize -Rpass-missed=loop-vectorize)
 
 target_link_libraries(MultiWaveTest PRIVATE fmt ziblib pnglib)    
+
+include(FetchContent)
+
+FetchContent_Declare(
+    glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG 3.4
+)
+
+FetchContent_MakeAvailable(glfw)
+
+add_executable(imguitest)
+
+target_sources(imguitest
+    PRIVATE 
+    src/imguitest.cpp
+    libs/imgui/imgui.cpp
+    libs/imgui/imgui_draw.cpp
+    libs/imgui/imgui_tables.cpp
+    libs/imgui/imgui_widgets.cpp
+
+    # Optional demo window
+    # ${IMGUI_DIR}/imgui_demo.cpp
+
+    # GLFW + OpenGL3 backends
+    libs/imgui/backends/imgui_impl_glfw.cpp
+    libs/imgui/backends/imgui_impl_opengl3.cpp
+    )
+    
+target_compile_definitions(imguitest PRIVATE _USE_MATH_DEFINES=1)    
+    
+target_compile_options(imguitest PRIVATE -mavx2 -mfma -Rpass=loop-vectorize -Rpass-missed=loop-vectorize)
+
+target_link_libraries(imguitest PRIVATE fmt ziblib pnglib glfw
+    opengl32)    
