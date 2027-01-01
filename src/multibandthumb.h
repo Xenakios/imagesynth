@@ -6,6 +6,7 @@
 
 struct MultiBandAudioThumbNail
 {
+
     static float note_to_pitch_ignoring_tuning(float p)
     {
         return 440.0 * std::pow(2.0, 1.0 / 12 * (p - 9));
@@ -21,7 +22,19 @@ struct MultiBandAudioThumbNail
     };
     std::array<sst::filters::Biquad::BiquadFilter<MultiBandAudioThumbNail, 128>, 3> filters;
 
+  private:
     std::vector<Item> analysis_items;
+
+  public:
+    size_t analysis_items_count() const { return analysis_items.size(); }
+    Item get_analysis_frame(int index)
+    {
+        if (index < 0)
+            return analysis_items.front();
+        if (index >= analysis_items.size())
+            return analysis_items.back();
+        return analysis_items[index];
+    }
     std::vector<float> history;
     int blocksize = 256;
     float globalpeak = 0.0f;
@@ -109,4 +122,3 @@ struct MultiBandAudioThumbNail
         analysis_items.push_back(it);
     }
 };
-

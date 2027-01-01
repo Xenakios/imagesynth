@@ -6,9 +6,14 @@
 #include <GLFW/glfw3.h>
 #include "audio/choc_AudioFileFormat_WAV.h"
 #include "multibandthumb.h"
+#include "containers/choc_Value.h"
+#include "text/choc_Files.h"
 
 int main()
 {
+    auto jsonstate = choc::file::loadFileAsString(
+        R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\imgui.json)");
+    auto restoredstate = choc::json::parse(jsonstate);
     std::string wavpath = R"(E:\MusicAudio\sourcesamples\count.wav)";
     choc::audio::WAVAudioFileFormat<false> format;
     auto reader = format.createReader(wavpath);
@@ -51,7 +56,8 @@ int main()
     // Initialize backends
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 330");
-
+    float gain = restoredstate["gain"].getWithDefault(1.0f);
+    float hicut = restoredstate["hicutoff"].getWithDefault(5000.0f);
     // Main loop
     while (!glfwWindowShouldClose(window))
     {
@@ -63,24 +69,35 @@ int main()
         ImGui::NewFrame();
 
         // Your GUI
-        ImGui::Begin("Hello!");
+        ImGui::Begin("Multiband Wave");
 
-        ImGui::Text("Hello, world!");
+        ImGui::SliderFloat("Gain", &gain, 0.0f, 1.0f);
+        ImGui::SliderFloat("High cutoff", &hicut, 2000.0f, 10000.0f, "%.0f Hz",
+                           ImGuiSliderFlags_Logarithmic);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            std::cout << "should recalculate thumb with hicut frequencu " << hicut << std::endl;
+        }
 
-        static float value = 0.5f;
-        ImGui::SliderFloat("Value", &value, 0.0f, 1.0f);
+        static float midcolor[4] = {0.2f, 0.6f, 0.9f, 1.0f};
+        static float hicolor[4] = {0.2f, 0.6f, 0.9f, 1.0f};
+        static ImVec4 locolor = ImVec4(0.2f, 0.6f, 0.9f, 1.0f);
 
-        if (ImGui::Button("Click me"))
-            std::cout << "Button clicked!\n";
-        // ImGui::Begin("Custom Drawing");
+        ImGui::ColorEdit4("Waveform bass color", (float *)&locolor);
+
+        ImGui::ColorEdit4("Waveform mids color", midcolor);
+        ImGui::ColorEdit4("Waveform treble color", hicolor);
+        // if (ImGui::Button("Click me"))
+        //     std::cout << "Button clicked!\n";
+        //  ImGui::Begin("Custom Drawing");
 
         ImDrawList *draw = ImGui::GetWindowDrawList();
         ImVec2 pos = ImGui::GetCursorScreenPos();
         int peakh = 400;
-        float gainscaler = 1.0 / ov.globalpeak;
-        for (int x = 0; x < ov.analysis_items.size(); ++x)
+        float gainscaler = 1.0 / ov.globalpeak * gain;
+        for (int x = 0; x < ov.analysis_items_count(); ++x)
         {
-            const auto &item = ov.analysis_items[x];
+            const auto &item = ov.get_analysis_frame(x);
             const float *pct = item.percentages;
 
             // If it fits in int (it should — it's a pixel count), skip the float math entirely.
@@ -106,7 +123,7 @@ int main()
             b1 = std::clamp(b1, b0, sumlevel);
             // auto color = make_gray(0.1);
             draw->AddLine(ImVec2(pos.x + x, pos.y + peakh), ImVec2(pos.x + x, pos.y + (peakh - b0)),
-                          IM_COL32(255, 0, 0, 255), 1.0f);
+                          ImGui::ColorConvertFloat4ToU32(locolor), 1.0f);
             draw->AddLine(ImVec2(pos.x + x, pos.y + (peakh - b0)),
                           ImVec2(pos.x + x, pos.y + (peakh - b1)), IM_COL32(0, 255, 0, 255), 1.0f);
             draw->AddLine(ImVec2(pos.x + x, pos.y + (peakh - b1)),
@@ -120,7 +137,7 @@ int main()
         }
         // Line
 
-        ImGui::Dummy(ImVec2(ov.analysis_items.size()*2, 400));
+        ImGui::Dummy(ImVec2(ov.analysis_items_count(), peakh));
         ImGui::End();
 
         // Render
@@ -137,7 +154,12 @@ int main()
 
         glfwSwapBuffers(window);
     }
-
+    auto state = choc::value::createObject("state");
+    state.setMember("gain", gain);
+    state.setMember("hicutoff", hicut);
+    auto jsontxt = choc::json::toString(state, true);
+    choc::file::replaceFileWithContent(
+        R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\imgui.json)", jsontxt);
     // Cleanup
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
