@@ -176,14 +176,23 @@ int main()
         // Your GUI
         ImGui::Begin("Multiband Wave");
         float gain = xenakios::decibelsToGain(volume);
-        ImGui::SliderFloat("Volume", &volume, -24.0f, 24.0f);
+        float slidw = 200.0f;
+        ImGui::SetNextItemWidth(slidw);
+        ImGui::DragFloat("Volume", &volume, 1.0, -24.0f, 24.0f);
+        // ImGui::SliderFloat("Volume", &volume, -24.0f, 24.0f);
+        ImGui::SameLine();
         bool filterchanged = false;
+        ImGui::SetNextItemWidth(slidw);
         ImGui::SliderFloat("Low cutoff", &locut, 50.0f, 1000.0f, "%.0f Hz",
                            ImGuiSliderFlags_Logarithmic);
+        ImGui::SameLine();
         filterchanged |= ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::SetNextItemWidth(slidw);
         ImGui::SliderFloat("Mid cutoff", &midcut, 200.0f, 2000.0f, "%.0f Hz",
                            ImGuiSliderFlags_Logarithmic);
+        ImGui::SameLine();
         filterchanged |= ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::SetNextItemWidth(slidw);
         ImGui::SliderFloat("High cutoff", &hicut, 2000.0f, 10000.0f, "%.0f Hz",
                            ImGuiSliderFlags_Logarithmic);
         filterchanged |= ImGui::IsItemDeactivatedAfterEdit();
@@ -194,9 +203,13 @@ int main()
             ov.finalize();
             // std::cout << locut << " " << midcut << " " << hicut << std::endl;
         }
+
         ImGui::ColorEdit4("Waveform bass color", (float *)&locolor, ImGuiColorEditFlags_NoInputs);
+        ImGui::SameLine();
         ImGui::ColorEdit4("Waveform mids color", (float *)&midcolor, ImGuiColorEditFlags_NoInputs);
+        ImGui::SameLine();
         ImGui::ColorEdit4("Waveform treble color", (float *)&hicolor, ImGuiColorEditFlags_NoInputs);
+
         // if (ImGui::Button("Click me"))
         //     std::cout << "Button clicked!\n";
         ImDrawList *draw = ImGui::GetWindowDrawList();
