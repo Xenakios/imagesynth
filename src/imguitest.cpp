@@ -8,6 +8,7 @@
 #include "multibandthumb.h"
 #include "containers/choc_Value.h"
 #include "text/choc_Files.h"
+#include "xap_utils.h"
 
 inline void draw_thumb(MultiBandAudioThumbNail &ov, const ImVec4 &locolor, const ImVec4 &midcolor,
                        const ImVec4 &hicolor, ImDrawList *draw, const ImVec2 &pos, int peakh,
@@ -16,6 +17,7 @@ inline void draw_thumb(MultiBandAudioThumbNail &ov, const ImVec4 &locolor, const
     for (int x = 0; x < ov.analysis_items_count(); ++x)
     {
         const auto &item = ov.get_analysis_frame(x);
+        bool clipped = item.gain * gainscaler >= 1.0f;
         const float *pct = item.percentages;
 
         // If it fits in int (it should — it's a pixel count), skip the float math entirely.
@@ -48,6 +50,11 @@ inline void draw_thumb(MultiBandAudioThumbNail &ov, const ImVec4 &locolor, const
         draw->AddLine(ImVec2(pos.x + x, pos.y + (peakh - b1)),
                       ImVec2(pos.x + x, pos.y + (peakh - sumlevel)),
                       ImGui::ColorConvertFloat4ToU32(hicolor));
+        if (clipped)
+        {
+            draw->AddLine(ImVec2(pos.x + x, pos.y), ImVec2(pos.x + x, pos.y + peakh),
+                          IM_COL32(255, 0, 0, 255));
+        }
     }
 }
 
@@ -66,7 +73,7 @@ int main()
     auto jsonstate = choc::file::loadFileAsString(
         R"(C:\MusicAudio\sourcesamples\test_signals\sweeps_blick\imgui.json)");
     auto restoredstate = choc::json::parse(jsonstate);
-    std::string wavpath = R"(E:\MusicAudio\sourcesamples\count.wav)";
+
     choc::audio::WAVAudioFileFormat<false> format;
     MultiBandAudioThumbNail ov{256, 44100.0, 250, 1000, 5000};
 
@@ -99,7 +106,7 @@ int main()
     // Initialize backends
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 330");
-    float gain = restoredstate["gain"].getWithDefault(1.0f);
+    float volume = restoredstate["volume"].getWithDefault(0.0f);
     float locut = restoredstate["locutoff"].getWithDefault(250.0f);
     float midcut = restoredstate["midcutoff"].getWithDefault(1000.0f);
     float hicut = restoredstate["hicutoff"].getWithDefault(5000.0f);
@@ -112,6 +119,7 @@ int main()
     ImVec4 hicolor = {0.0f, 1.0f, 1.0f, 1.0f};
     choc::buffer::ChannelArrayBuffer<float> buffer;
     std::string currentlyloaded;
+    std::string wavestate = "No audio file loaded";
     // Main loop
     while (!glfwWindowShouldClose(window))
     {
@@ -130,7 +138,10 @@ int main()
                 ov.push(buffer.getView());
                 ov.finalize();
                 currentlyloaded = droppedFiles.back();
+                wavestate = "";
             }
+            else
+                wavestate = "Could not load file " + droppedFiles.back();
             droppedFiles.clear();
         }
         // Start new frame
@@ -140,8 +151,8 @@ int main()
 
         // Your GUI
         ImGui::Begin("Multiband Wave");
-
-        ImGui::SliderFloat("Gain", &gain, 0.0f, 1.0f);
+        float gain = xenakios::decibelsToGain(volume);
+        ImGui::SliderFloat("Volume", &volume, -24.0f, 24.0f);
         bool filterchanged = false;
         ImGui::SliderFloat("Low cutoff", &locut, 50.0f, 1000.0f, "%.0f Hz",
                            ImGuiSliderFlags_Logarithmic);
@@ -166,7 +177,7 @@ int main()
         //     std::cout << "Button clicked!\n";
         ImDrawList *draw = ImGui::GetWindowDrawList();
         ImVec2 pos = ImGui::GetCursorScreenPos();
-        if (ov.analysis_items_count())
+        if (wavestate.empty() && ov.analysis_items_count())
         {
             int peakh = 400;
             float gainscaler = 1.0 / ov.globalpeak * gain;
@@ -174,7 +185,7 @@ int main()
             ImGui::Dummy(ImVec2(ov.analysis_items_count(), peakh));
         }
         else
-            ImGui::Text("Mo audio file loaded");
+            ImGui::Text(wavestate.c_str());
 
         ImGui::End();
 
@@ -193,7 +204,7 @@ int main()
         glfwSwapBuffers(window);
     }
     auto state = choc::value::createObject("state");
-    state.setMember("gain", gain);
+    state.setMember("volume", volume);
     state.setMember("hicutoff", hicut);
     if (!currentlyloaded.empty())
         state.setMember("filepath", currentlyloaded);
